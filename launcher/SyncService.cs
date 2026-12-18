@@ -359,8 +359,7 @@ public sealed class SyncService
             try
             {
                 var shaText = await Http.GetStringAsync(update.Sha256DownloadUrl, cancellationToken);
-                var firstToken = shaText.Trim().Split(new[] { ' ', '	', '', '
-' }, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
+                var firstToken = shaText.Trim().Split(new[] { ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
                 if (!string.IsNullOrWhiteSpace(firstToken) && firstToken.Length == 64)
                 {
                     expectedSha = firstToken;
@@ -378,45 +377,29 @@ public sealed class SyncService
 
         var pid = Environment.ProcessId;
         var scriptPath = Path.Combine(Path.GetTempPath(), $"airronscape-update-{pid}.cmd");
-        var script =
-            "@echo off
-" +
-            "setlocal
-" +
-            "set "COUNT=0"
-" +
-            ":waitloop
-" +
-            $"tasklist /FI "PID eq {pid}" 2>NUL | find /I "{pid}" >NUL
-" +
-            "if errorlevel 1 goto replace
-" +
-            "set /a COUNT+=1
-" +
-            "if %COUNT% GEQ 20 goto replace
-" +
-            "timeout /t 1 /nobreak >NUL
-" +
-            "goto waitloop
-" +
-            ":replace
-" +
-            "timeout /t 1 /nobreak >NUL
-" +
-            $"move /Y "{stagedExe}" "{currentExe}" >NUL 2>&1
-" +
-            "if errorlevel 1 (
-" +
-            "  timeout /t 2 /nobreak >NUL
-" +
-            $"  move /Y "{stagedExe}" "{currentExe}" >NUL 2>&1
-" +
-            ")
-" +
-            $"start "" "{currentExe}"
-" +
-            "del "%~f0" >NUL 2>&1
-";
+        var scriptLines = new[]
+        {
+            "@echo off",
+            "setlocal",
+            "set \"COUNT=0\"",
+            ":waitloop",
+            $"tasklist /FI \"PID eq {pid}\" 2>NUL | find /I \"{pid}\" >NUL",
+            "if errorlevel 1 goto replace",
+            "set /a COUNT+=1",
+            "if %COUNT% GEQ 20 goto replace",
+            "timeout /t 1 /nobreak >NUL",
+            "goto waitloop",
+            ":replace",
+            "timeout /t 1 /nobreak >NUL",
+            $"move /Y \"{stagedExe}\" \"{currentExe}\" >NUL 2>&1",
+            "if errorlevel 1 (",
+            "  timeout /t 2 /nobreak >NUL",
+            $"  move /Y \"{stagedExe}\" \"{currentExe}\" >NUL 2>&1",
+            ")",
+            $"start \"\" \"{currentExe}\"",
+            "del \"%~f0\" >NUL 2>&1"
+        };
+        var script = string.Join("\r\n", scriptLines) + "\r\n";
 
         await File.WriteAllTextAsync(scriptPath, script, cancellationToken);
 
@@ -424,7 +407,7 @@ public sealed class SyncService
         Process.Start(new ProcessStartInfo
         {
             FileName = "cmd.exe",
-            Arguments = $"/c "{scriptPath}"",
+            Arguments = $"/c \"{scriptPath}\"",
             CreateNoWindow = true,
             UseShellExecute = false,
             WindowStyle = ProcessWindowStyle.Hidden
