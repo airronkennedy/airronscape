@@ -28,9 +28,8 @@ Broken sextant, Salvor's paint, Smashed mirror, Mouldy doll, Dragon cannon barre
 clue scrolls, coins, platinum tokens, all cannonballs, key halves, rune spear, dragon spear,
 shield left half, and caskets.
 
-Valuable salvage loot that is worth banking but is not a High Alchemy item, such as grimy herbs,
-sapphire and emerald rings, emerald bracelet, oyster pearls (3), mithril weapons and mahogany planks,
-is also left unmarked so it is not mistaken for junk.
+Rings and bracelets (Gold, Sapphire, Emerald, Ruby, Diamond and Dragonstone rings, and Emerald,
+Ruby and Diamond bracelets) are green by default and can be switched to blue, red or off in settings.
 
 ## Settings
 
