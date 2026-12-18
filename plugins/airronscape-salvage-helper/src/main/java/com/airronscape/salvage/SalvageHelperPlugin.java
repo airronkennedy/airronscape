@@ -26,7 +26,7 @@ import net.runelite.client.ui.overlay.OverlayManager;
 @Slf4j
 @PluginDescriptor(
 	name = "Airronscape Salvage Inventory Helper",
-	description = "Highlights salvage sorting loot in your inventory: red to drop, green to High Alch, blue for gems and seeds.",
+	description = "Highlights salvage sorting loot in your inventory: red to drop, green to High Alch (including rings), blue for gems, seeds and herbs.",
 	tags = {"airronscape", "sailing", "salvage", "salvaging", "inventory", "overlay", "alchemy", "gems", "seeds"}
 )
 public class SalvageHelperPlugin extends Plugin
@@ -221,6 +221,22 @@ public class SalvageHelperPlugin extends Plugin
 			return Category.NONE;
 		}
 
+		// Rings and bracelets follow the ring highlight setting.
+		if (SalvageLootData.RINGS.contains(name))
+		{
+			switch (config.ringHighlight())
+			{
+				case GREEN:
+					return config.highlightAlch() ? Category.ALCH : Category.NONE;
+				case BLUE:
+					return config.highlightGemsSeeds() ? Category.GEMS_SEEDS : Category.NONE;
+				case RED:
+					return config.highlightDrop() ? Category.DROP : Category.NONE;
+				default:
+					return Category.NONE;
+			}
+		}
+
 		if (SalvageLootData.BLUE.contains(name))
 		{
 			return config.highlightGemsSeeds() ? Category.GEMS_SEEDS : Category.NONE;
@@ -232,6 +248,7 @@ public class SalvageHelperPlugin extends Plugin
 		}
 
 		if (config.useAlchThreshold() && SalvageLootData.POOL.contains(name)
+			&& !SalvageLootData.PROTECTED.contains(name)
 			&& comp.getHaPrice() >= config.alchThreshold())
 		{
 			return config.highlightAlch() ? Category.ALCH : Category.NONE;

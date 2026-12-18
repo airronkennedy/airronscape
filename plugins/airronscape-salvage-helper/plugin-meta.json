@@ -1,6 +1,6 @@
 {
   "id": "airronscape-salvage-helper",
   "name": "Airronscape Salvage Inventory Helper",
-  "description": "Inventory overlay for sorting Large salvage and above: red marks items to drop, green marks High Alchemy items, and blue marks gems and seeds for the gem bag and seed box.",
-  "version": "1.0.0"
+  "description": "Inventory overlay for sorting Large salvage and above: red marks items to drop, green marks High Alchemy items including rings and bracelets, and blue marks gems, seeds and herbs for the gem bag, seed box and herb sack.",
+  "version": "1.0.1"
 }

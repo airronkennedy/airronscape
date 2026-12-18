@@ -50,6 +50,8 @@ final class SalvageLootData
 		"Clue geode (medium)", "Clue geode (hard)", "Clue geode (elite)", "Clue geode (beginner)",
 		"Clue nest (easy)", "Clue nest (medium)", "Clue nest (hard)", "Clue nest (elite)", "Clue nest (beginner)",
 		"Loop half of key", "Tooth half of key", "Crystal key",
+		"Scroll box (beginner)", "Scroll box (easy)", "Scroll box (medium)", "Scroll box (hard)",
+		"Scroll box (elite)", "Scroll box (master)", "Clue box",
 		// Currency
 		"Coins", "Platinum token",
 		// Cannonballs (kept for boat combat)
@@ -59,7 +61,7 @@ final class SalvageLootData
 		"Rune spear", "Dragon spear", "Shield left half",
 		// Containers and storage
 		"Casket", "Gem bag", "Open gem bag", "Seed box", "Open seed box", "Plank sack",
-		"Log basket", "Open log basket",
+		"Log basket", "Open log basket", "Herb sack", "Open herb sack",
 		// Teleports
 		"Ectophial", "Teleport crystal", "Eternal teleport crystal"
 	);
@@ -76,7 +78,21 @@ final class SalvageLootData
 		// Rare seed drop table (Opulent salvage)
 		"Toadflax seed", "Irit seed", "Belladonna seed", "Poison ivy seed", "Avantoe seed",
 		"Cactus seed", "Potato cactus seed", "Kwuarm seed", "Snapdragon seed", "Cadantine seed",
-		"Lantadyme seed", "Snape grass seed", "Dwarf weed seed", "Torstol seed"
+		"Lantadyme seed", "Snape grass seed", "Dwarf weed seed", "Torstol seed",
+		// Grimy herbs from the useful and combat herb tables (Opulent salvage), kept in the herb sack
+		"Grimy avantoe", "Grimy ranarr weed", "Grimy snapdragon", "Grimy torstol", "Grimy kwuarm",
+		"Grimy dwarf weed", "Grimy cadantine", "Grimy lantadyme",
+		// Clean and grimy variants in case herbs are cleaned while sorting
+		"Avantoe", "Ranarr weed", "Snapdragon", "Torstol", "Kwuarm", "Dwarf weed", "Cadantine", "Lantadyme"
+	);
+
+	/**
+	 * Rings and bracelets from salvage jewellery tables. Controlled by the ring highlight setting:
+	 * green (High Alch, default), blue, red, or off.
+	 */
+	static final Set<String> RINGS = set(
+		"Gold ring", "Sapphire ring", "Emerald ring", "Ruby ring", "Diamond ring", "Dragonstone ring",
+		"Emerald bracelet", "Ruby bracelet", "Diamond bracelet"
 	);
 
 	/**
@@ -84,7 +100,9 @@ final class SalvageLootData
 	 * The dynamic threshold in settings can add more salvage loot on top of this list.
 	 */
 	static final Set<String> GREEN = set(
-		"Diamond ring", "Diamond bracelet", "Ruby bracelet",
+		"Sapphire ring", "Emerald ring", "Emerald bracelet", "Oyster pearls",
+		"Mithril scimitar", "Mithril longsword",
+		"Mahogany plank",
 		"Mahogany repair kit", "Ironwood repair kit",
 		"Rune scimitar", "Rune longsword", "Adamant longsword", "Adamant 2h sword", "Green d'hide body",
 		"Amulet of power",
@@ -94,7 +112,7 @@ final class SalvageLootData
 	/** Red: low-value junk from sorting Large+ salvage that is normally dropped. */
 	static final Set<String> RED = set(
 		// Large salvage
-		"Steel nails", "Mithril nails", "Teak logs", "Oak plank", "Giant seaweed", "Oyster pearl", "Gold ring",
+		"Steel nails", "Mithril nails", "Teak logs", "Oak plank", "Giant seaweed", "Oyster pearl",
 		// Plundered salvage
 		"Rum",
 		// Martial salvage
@@ -102,10 +120,12 @@ final class SalvageLootData
 		"Rune arrow", "Mahogany logs", "Camphor logs", "Ironwood logs", "Adamantite nails",
 		// Fremennik salvage
 		"Raw salmon", "Raw tuna", "Raw lobster", "Raw monkfish", "Mithril ore", "Arctic pine logs",
-		"Rune nails", "Rosewood logs", "Astral rune",
+		"Rune nails", "Rosewood logs", "Astral rune", "Ensouled troll head",
 		// Opulent salvage
 		"Fish offcuts", "Silver ore", "Silver bar", "Tiara", "Jug of wine", "Spice", "Grey wolf fur", "Silk",
-		"Nature talisman", "Chaos talisman", "Cosmic talisman"
+		"Nature talisman", "Chaos talisman", "Cosmic talisman", "Rune javelin",
+		// Alternate in-game spelling
+		"Adamant bolts(unf)"
 	);
 
 	/**
@@ -121,13 +141,8 @@ final class SalvageLootData
 		pool.addAll(BLUE);
 		pool.addAll(GREEN);
 		pool.addAll(RED);
-		pool.addAll(Arrays.asList(
-			// Kept safe or banked, but still eligible for the dynamic alch threshold
-			"sapphire ring", "emerald ring", "emerald bracelet", "oyster pearls", "mithril scimitar",
-			"mithril longsword", "mahogany plank", "ensouled troll head", "rune javelin",
-			"grimy avantoe", "grimy ranarr weed", "grimy snapdragon", "grimy torstol", "grimy kwuarm",
-			"grimy dwarf weed", "grimy cadantine", "grimy lantadyme"
-		));
+		pool.addAll(RINGS);
+		pool.addAll(PROTECTED);
 		POOL = Collections.unmodifiableSet(pool);
 	}
 

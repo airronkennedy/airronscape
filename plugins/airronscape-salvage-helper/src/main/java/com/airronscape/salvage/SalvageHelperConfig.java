@@ -75,8 +75,8 @@ public interface SalvageHelperConfig extends Config
 
 	@ConfigItem(
 		keyName = "highlightGemsSeeds",
-		name = "Highlight Gems and Seeds (Blue)",
-		description = "Marks gems, seeds and frags for the gem bag and seed box in blue.",
+		name = "Highlight Gems, Seeds and Herbs (Blue)",
+		description = "Marks gems, seeds, frags and herbs for the gem bag, seed box and herb sack in blue.",
 		section = highlightsSection,
 		position = 3
 	)
@@ -87,6 +87,18 @@ public interface SalvageHelperConfig extends Config
 
 	@Range(min = 10, max = 100)
 	@Units(Units.PERCENT)
+	@ConfigItem(
+		keyName = "ringHighlight",
+		name = "Rings and Bracelets",
+		description = "Colour for rings and bracelets from salvage: Gold, Sapphire, Emerald, Ruby, Diamond and Dragonstone rings, and Emerald, Ruby and Diamond bracelets. The wiki money making guides alch all of these, so the default is green.",
+		section = highlightsSection,
+		position = 4
+	)
+	default SalvageRingHighlight ringHighlight()
+	{
+		return SalvageRingHighlight.GREEN;
+	}
+
 	@ConfigItem(
 		keyName = "opacity",
 		name = "Overlay Opacity",

@@ -8,8 +8,8 @@ It is visual only and never clicks, drops, alchs or moves anything.
 All overlays are drawn at 50 percent opacity by default.
 
 - Red: drop. Low-value junk from sorting salvage.
-- Green: High Alchemy. Salvage loot worth alching.
-- Blue: gems and seeds (including frags) for the gem bag and seed box.
+- Green: High Alchemy. Salvage loot worth alching, including all rings and bracelets by default.
+- Blue: gems, seeds (including frags) and herbs for the gem bag, seed box and herb sack.
 
 ## Salvage tiers covered
 
@@ -43,5 +43,6 @@ Open the plugin settings for Airronscape Salvage Inventory Helper in RuneLite to
 - Set the minimum High Alchemy value for salvage loot (default 1,000 gp).
 - Add comma-separated custom lists: Custom Drop Items, Custom High Alch Items,
   Custom Blue / Bag Items, and Ignore / Never Highlight.
+- Choose the colour for rings and bracelets: Green (High Alch, default), Blue (Keep / Bag), Red (Drop) or Off.
 - Choose whether noted items are highlighted (default on).
 - Only show highlights while holding Large salvage or higher, or a salvaging hook (default off).
