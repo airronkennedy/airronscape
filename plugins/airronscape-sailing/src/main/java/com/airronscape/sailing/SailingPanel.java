@@ -79,6 +79,17 @@ public class SailingPanel extends PluginPanel
 		levelBadge.setForeground(TEXT_MUTED);
 		levelBadge.setAlignmentX(Component.LEFT_ALIGNMENT);
 
+		JButton seaChartBtn = new JButton("Open Sea Chart");
+		seaChartBtn.setBackground(ACCENT_AMBER);
+		seaChartBtn.setForeground(new Color(11, 16, 32));
+		seaChartBtn.setFocusPainted(false);
+		seaChartBtn.setFont(new Font("SansSerif", Font.BOLD, 12));
+		seaChartBtn.setAlignmentX(Component.LEFT_ALIGNMENT);
+		seaChartBtn.setMaximumSize(new Dimension(Integer.MAX_VALUE, 32));
+		seaChartBtn.addActionListener(e -> plugin.openSeaChart());
+
+		header.add(seaChartBtn);
+		header.add(Box.createVerticalStrut(8));
 		header.add(title);
 		header.add(Box.createVerticalStrut(3));
 		header.add(levelBadge);

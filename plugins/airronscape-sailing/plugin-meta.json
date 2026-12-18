@@ -1,6 +1,6 @@
 {
   "id": "airronscape-sailing",
   "name": "Airronscape Sailing Navigator",
-  "description": "Interactive World Map route drawing, camera-aware directional compass arrow, sea monster and hazard warnings, and complete OSRS Sailing salvage guide.",
-  "version": "1.0.1"
+  "description": "Interactive Sea Chart window and World Map route drawing, camera-aware directional compass arrow, sea monster and hazard warnings, and complete OSRS Sailing salvage guide.",
+  "version": "1.1.0"
 }

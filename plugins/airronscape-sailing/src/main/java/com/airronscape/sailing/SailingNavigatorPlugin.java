@@ -91,6 +91,7 @@ public class SailingNavigatorPlugin extends Plugin
 
 	private SailingPanel panel;
 	private NavigationButton navButton;
+	private SeaChartFrame seaChartFrame;
 
 	private static final int CLICK_DRAG_TOLERANCE_PX = 5;
 
@@ -254,6 +255,16 @@ public class SailingNavigatorPlugin extends Plugin
 			navButton = null;
 		}
 		panel = null;
+		if (seaChartFrame != null)
+		{
+			SwingUtilities.invokeLater(() -> {
+				if (seaChartFrame != null)
+				{
+					seaChartFrame.disposeChart();
+					seaChartFrame = null;
+				}
+			});
+		}
 		log.info("Airronscape Sailing Navigator stopped");
 	}
 
@@ -308,6 +319,17 @@ public class SailingNavigatorPlugin extends Plugin
 		}
 		int idx = Math.max(0, Math.min(activeWaypointIndex, waypoints.size() - 1));
 		return waypoints.get(idx);
+	}
+
+	public void openSeaChart()
+	{
+		SwingUtilities.invokeLater(() -> {
+			if (seaChartFrame == null)
+			{
+				seaChartFrame = new SeaChartFrame(this);
+			}
+			seaChartFrame.showChart();
+		});
 	}
 
 	public void toggleDrawMode()
