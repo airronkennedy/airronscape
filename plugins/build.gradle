@@ -1,0 +1,45 @@
+import groovy.json.JsonSlurper
+
+subprojects {
+    apply plugin: 'java'
+
+    group = 'com.airronscape'
+
+    def metaFile = file('plugin-meta.json')
+    if (metaFile.exists()) {
+        def meta = new JsonSlurper().parse(metaFile)
+        version = meta.version ?: '1.0.0'
+    } else {
+        version = '1.0.0'
+    }
+
+    repositories {
+        mavenLocal()
+        maven {
+            url = 'https://repo.runelite.net'
+            content {
+                includeGroupByRegex("net\\.runelite.*")
+            }
+        }
+        mavenCentral()
+    }
+
+    def rlVersion = rootProject.findProperty('runeLiteVersion') ?: 'latest.release'
+
+    dependencies {
+        compileOnly group: 'net.runelite', name: 'client', version: rlVersion
+
+        compileOnly 'org.projectlombok:lombok:1.18.30'
+        annotationProcessor 'org.projectlombok:lombok:1.18.30'
+    }
+
+    tasks.withType(JavaCompile).configureEach {
+        options.encoding = 'UTF-8'
+        options.release.set(11)
+    }
+
+    jar {
+        archiveBaseName.set(project.name)
+        archiveVersion.set(project.version.toString())
+    }
+}

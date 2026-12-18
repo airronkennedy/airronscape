@@ -1,0 +1,6 @@
+{
+  "id": "airronscape-core",
+  "name": "Airronscape HUD",
+  "description": "Configurable Airronscape badge, session uptime timer, and custom status line overlay.",
+  "version": "1.0.0"
+}

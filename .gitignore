@@ -1,0 +1,21 @@
+# Gradle / Java
+.gradle/
+build/
+out/
+*.class
+*.jar
+!gradle/wrapper/gradle-wrapper.jar
+
+# .NET / Launcher
+launcher/bin/
+launcher/obj/
+publish/
+*.user
+*.suo
+
+# Dist & temp
+dist-plugins/
+*.tmp
+*.log
+.DS_Store
+Thumbs.db

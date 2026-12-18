@@ -1,0 +1,8 @@
+rootProject.name = 'airronscape-plugins'
+
+// Auto-discover every plugin subfolder containing a build.gradle file.
+rootDir.listFiles()?.sort()?.each { File dir ->
+    if (dir.isDirectory() && new File(dir, 'build.gradle').isFile()) {
+        include dir.name
+    }
+}

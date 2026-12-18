@@ -1,0 +1,79 @@
+name: Build Launcher
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'launcher/**'
+      - '.github/workflows/build-launcher.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows-launcher:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Read launcher version
+        id: ver
+        shell: pwsh
+        run: |
+          [xml]$csproj = Get-Content launcher/Airronscape.csproj
+          $version = $csproj.Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+          $tag = "v$version"
+          echo "version=$version" >> $env:GITHUB_OUTPUT
+          echo "tag=$tag" >> $env:GITHUB_OUTPUT
+          Write-Host "Launcher version: $version (tag: $tag)"
+
+      - name: Publish self-contained Airronscape.exe
+        shell: pwsh
+        run: |
+          dotnet publish launcher/Airronscape.csproj `
+            -c Release `
+            -r win-x64 `
+            --self-contained true `
+            -p:PublishSingleFile=true `
+            -p:IncludeNativeLibrariesForSelfExtract=true `
+            -o publish
+
+          if (-not (Test-Path "publish/Airronscape.exe")) {
+            throw "publish/Airronscape.exe was not generated."
+          }
+
+          $hash = (Get-FileHash -Algorithm SHA256 "publish/Airronscape.exe").Hash.ToLowerInvariant()
+          "$hash  Airronscape.exe" | Set-Content -Encoding ascii "publish/Airronscape.exe.sha256"
+          Write-Host "Built Airronscape.exe sha256=$hash"
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $tag = "${{ steps.ver.outputs.tag }}"
+          $title = "Airronscape $tag"
+          $notes = "Windows self-contained launcher for Airronscape. Download Airronscape.exe once; all mods auto-sync from plugins-latest on startup."
+
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $tag `
+              --title $title `
+              --notes $notes `
+              --latest `
+              publish/Airronscape.exe `
+              publish/Airronscape.exe.sha256
+          } else {
+            gh release upload $tag `
+              publish/Airronscape.exe `
+              publish/Airronscape.exe.sha256 `
+              --clobber
+          }
