@@ -92,42 +92,134 @@ public class SailingNavigatorPlugin extends Plugin
 	private SailingPanel panel;
 	private NavigationButton navButton;
 
+	private static final int CLICK_DRAG_TOLERANCE_PX = 5;
+
+	private static final int[] MAP_UI_WIDGETS = {
+		InterfaceID.Worldmap.CLOSE,
+		InterfaceID.Worldmap.SEARCH,
+		InterfaceID.Worldmap.ZOOM_IN,
+		InterfaceID.Worldmap.ZOOM_OUT,
+		InterfaceID.Worldmap.OVERVIEW_TOGGLE,
+		InterfaceID.Worldmap.KEY_TOGGLE,
+		InterfaceID.Worldmap.OVERVIEW_CONTAINER,
+		InterfaceID.Worldmap.KEY_CONTAINER,
+		InterfaceID.Worldmap.MAPLIST_CONTAINER,
+		InterfaceID.Worldmap.MAPLIST_DISPLAY,
+		InterfaceID.Worldmap.BOTTOM,
+		InterfaceID.Worldmap.TOGGLES,
+	};
+
+	private java.awt.Point pressPoint;
+	private boolean pressWasDrawGesture;
+
 	private final MouseAdapter worldMapMouseListener = new MouseAdapter()
 	{
 		@Override
 		public MouseEvent mousePressed(MouseEvent e)
 		{
-			if (!isWorldMapOpen())
+			// Never consume here: the World Map needs mousePressed to start drag-panning.
+			try
 			{
-				return e;
+				pressPoint = e.getPoint();
+				pressWasDrawGesture = isWorldMapOpen()
+					&& (drawMode || (config != null && config.shiftClickDraw() && e.isShiftDown()))
+					&& isInsideMapView(e.getPoint());
 			}
+			catch (Throwable t)
+			{
+				pressWasDrawGesture = false;
+				log.debug("Airronscape sailing mousePressed check failed", t);
+			}
+			return e;
+		}
 
-			boolean shouldDraw = drawMode || (config.shiftClickDraw() && e.isShiftDown());
-			if (!shouldDraw)
-			{
-				return e;
-			}
+		@Override
+		public MouseEvent mouseDragged(MouseEvent e)
+		{
+			// Never consume drags so panning always works, even in Draw Mode.
+			return e;
+		}
 
-			WorldPoint clicked = mapOverlay.mapPointToWorldPoint(e.getPoint());
-			if (clicked == null)
+		@Override
+		public MouseEvent mouseReleased(MouseEvent e)
+		{
+			try
 			{
-				return e;
-			}
+				if (!pressWasDrawGesture || pressPoint == null)
+				{
+					return e;
+				}
+				pressWasDrawGesture = false;
 
-			if (SwingUtilities.isLeftMouseButton(e))
-			{
-				addWaypoint(clicked);
-				e.consume();
-			}
-			else if (SwingUtilities.isRightMouseButton(e) && !waypoints.isEmpty())
-			{
-				undoLastWaypoint();
-				e.consume();
-			}
+				if (!isWorldMapOpen())
+				{
+					return e;
+				}
 
+				// Only treat it as a waypoint click if the mouse barely moved (not a pan drag).
+				int moved = Math.max(Math.abs(e.getX() - pressPoint.x), Math.abs(e.getY() - pressPoint.y));
+				if (moved > CLICK_DRAG_TOLERANCE_PX)
+				{
+					return e;
+				}
+
+				if (!isInsideMapView(e.getPoint()))
+				{
+					return e;
+				}
+
+				WorldPoint clicked = mapOverlay.mapPointToWorldPoint(e.getPoint());
+				if (clicked == null)
+				{
+					return e;
+				}
+
+				if (SwingUtilities.isLeftMouseButton(e))
+				{
+					addWaypoint(clicked);
+				}
+				else if (SwingUtilities.isRightMouseButton(e) && !waypoints.isEmpty())
+				{
+					undoLastWaypoint();
+				}
+			}
+			catch (Throwable t)
+			{
+				log.debug("Airronscape sailing mouseReleased check failed", t);
+			}
+			// Never consume: let the World Map finish its own click/drag handling normally.
 			return e;
 		}
 	};
+
+	private boolean isInsideMapView(java.awt.Point point)
+	{
+		Widget map = client.getWidget(InterfaceID.Worldmap.MAP_CONTAINER);
+		if (map == null || map.isHidden())
+		{
+			return false;
+		}
+		java.awt.Rectangle bounds = map.getBounds();
+		if (bounds == null || !bounds.contains(point))
+		{
+			return false;
+		}
+
+		for (int id : MAP_UI_WIDGETS)
+		{
+			Widget ui = client.getWidget(id);
+			if (ui == null || ui.isHidden())
+			{
+				continue;
+			}
+			java.awt.Rectangle r = ui.getBounds();
+			if (r != null && r.width > 0 && r.height > 0 && r.contains(point))
+			{
+				return false;
+			}
+		}
+		return true;
+	}
 
 	@Override
 	protected void startUp()
