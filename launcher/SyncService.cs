@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text.Json;
 
@@ -5,23 +6,21 @@ namespace Airronscape;
 
 public sealed class SyncService
 {
-    public const string CurrentVersion = "1.0.0";
+    public const string CurrentVersion = "1.1.0";
     public const string RepoOwner = "airronkennedy";
     public const string RepoName = "airronscape";
     public const string ManifestUrl = $"https://github.com/{RepoOwner}/{RepoName}/releases/download/plugins-latest/manifest.json";
+    public const string DefaultLoaderUrl = $"https://github.com/{RepoOwner}/{RepoName}/releases/download/plugins-latest/airronscape-loader.jar";
     public const string ReleasesApiUrl = $"https://api.github.com/repos/{RepoOwner}/{RepoName}/releases";
 
     private static readonly HttpClient Http = CreateHttpClient();
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        PropertyNameCaseInsensitive = true,
-        WriteIndented = true
-    };
 
     public string RuneLiteDir { get; }
     public string SideloadedDir { get; }
     public string DisabledDir { get; }
     public string ManagedStatePath { get; }
+    public string CachedLoaderJarPath { get; }
+    public string LoaderLogPath { get; }
 
     public SyncService()
     {
@@ -30,13 +29,15 @@ public sealed class SyncService
         SideloadedDir = Path.Combine(RuneLiteDir, "sideloaded-plugins");
         DisabledDir = Path.Combine(RuneLiteDir, "airronscape-disabled");
         ManagedStatePath = Path.Combine(RuneLiteDir, "airronscape-managed.json");
+        CachedLoaderJarPath = Path.Combine(RuneLiteDir, "airronscape-loader.jar");
+        LoaderLogPath = Path.Combine(RuneLiteDir, "logs", "airronscape-loader.log");
     }
 
     private static HttpClient CreateHttpClient()
     {
         var client = new HttpClient
         {
-            Timeout = TimeSpan.FromSeconds(30)
+            Timeout = TimeSpan.FromSeconds(45)
         };
         client.DefaultRequestHeaders.UserAgent.ParseAdd($"Airronscape-Launcher/{CurrentVersion}");
         return client;
@@ -49,7 +50,7 @@ public sealed class SyncService
             if (File.Exists(ManagedStatePath))
             {
                 var json = File.ReadAllText(ManagedStatePath);
-                var state = JsonSerializer.Deserialize<ManagedState>(json, JsonOptions);
+                var state = JsonSerializer.Deserialize(json, AirronscapeJsonContext.Default.ManagedState);
                 if (state != null)
                 {
                     return state;
@@ -58,7 +59,7 @@ public sealed class SyncService
         }
         catch
         {
-            // Fall back to empty state if file is unreadable.
+            // Fall back to empty state if unreadable.
         }
 
         return new ManagedState();
@@ -67,7 +68,7 @@ public sealed class SyncService
     public void SaveManagedState(ManagedState state)
     {
         Directory.CreateDirectory(RuneLiteDir);
-        var json = JsonSerializer.Serialize(state, JsonOptions);
+        var json = JsonSerializer.Serialize(state, AirronscapeJsonContext.Default.ManagedState);
         File.WriteAllText(ManagedStatePath, json);
     }
 
@@ -85,13 +86,16 @@ public sealed class SyncService
 
         progress?.Report("Checking Airronscape plugin hub...");
         var manifestJson = await Http.GetStringAsync(ManifestUrl, cancellationToken);
-        var manifest = JsonSerializer.Deserialize<PluginManifest>(manifestJson, JsonOptions)
+        var manifest = JsonSerializer.Deserialize(manifestJson, AirronscapeJsonContext.Default.PluginManifest)
             ?? throw new InvalidOperationException("Plugin manifest was empty or invalid.");
 
         var result = new SyncResult
         {
             UpdatedAt = manifest.UpdatedAt
         };
+
+        // Also sync airronscape-loader.jar (for Jagex Launcher Bridge)
+        result.LoaderUpdated = await SyncLoaderJarAsync(manifest.Loader, progress, cancellationToken);
 
         var activeJarNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var nextRecords = new List<ManagedPluginRecord>();
@@ -131,37 +135,8 @@ public sealed class SyncService
             if (needsDownload)
             {
                 progress?.Report($"Downloading {plugin.Name} v{plugin.Version}...");
-                var tmpPath = targetPath + ".tmp";
-                try
-                {
-                    using var response = await Http.GetAsync(plugin.DownloadUrl, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
-                    response.EnsureSuccessStatusCode();
-                    await using (var remoteStream = await response.Content.ReadAsStreamAsync(cancellationToken))
-                    await using (var fileStream = File.Create(tmpPath))
-                    {
-                        await remoteStream.CopyToAsync(fileStream, cancellationToken);
-                    }
-
-                    if (!string.IsNullOrWhiteSpace(plugin.Sha256))
-                    {
-                        var downloadedHash = await ComputeSha256Async(tmpPath, cancellationToken);
-                        if (!string.Equals(downloadedHash, plugin.Sha256, StringComparison.OrdinalIgnoreCase))
-                        {
-                            throw new InvalidOperationException($"Checksum mismatch for {plugin.JarName}.");
-                        }
-                    }
-
-                    File.Move(tmpPath, targetPath, overwrite: true);
-                    result.Downloaded++;
-                }
-                catch
-                {
-                    if (File.Exists(tmpPath))
-                    {
-                        File.Delete(tmpPath);
-                    }
-                    throw;
-                }
+                await DownloadVerifiedFileAsync(plugin.DownloadUrl, targetPath, plugin.Sha256, cancellationToken);
+                result.Downloaded++;
             }
 
             nextRecords.Add(new ManagedPluginRecord
@@ -217,6 +192,34 @@ public sealed class SyncService
         return result;
     }
 
+    public async Task<bool> EnsureLoaderJarCachedAsync(IProgress<string>? progress = null, CancellationToken cancellationToken = default)
+    {
+        if (File.Exists(CachedLoaderJarPath))
+        {
+            return false;
+        }
+        return await SyncLoaderJarAsync(null, progress, cancellationToken);
+    }
+
+    private async Task<bool> SyncLoaderJarAsync(LoaderEntry? loaderEntry, IProgress<string>? progress, CancellationToken cancellationToken)
+    {
+        var url = !string.IsNullOrWhiteSpace(loaderEntry?.DownloadUrl) ? loaderEntry.DownloadUrl : DefaultLoaderUrl;
+        var expectedSha = loaderEntry?.Sha256;
+
+        if (File.Exists(CachedLoaderJarPath) && !string.IsNullOrWhiteSpace(expectedSha))
+        {
+            var existingHash = await ComputeSha256Async(CachedLoaderJarPath, cancellationToken);
+            if (string.Equals(existingHash, expectedSha, StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+        }
+
+        progress?.Report("Updating Jagex Launcher bridge...");
+        await DownloadVerifiedFileAsync(url, CachedLoaderJarPath, expectedSha, cancellationToken);
+        return true;
+    }
+
     public ManagedState SetPluginEnabled(string pluginId, bool enabled)
     {
         Directory.CreateDirectory(SideloadedDir);
@@ -268,6 +271,9 @@ public sealed class SyncService
                 return null;
             }
 
+            Version? bestVersion = null;
+            UpdateInfo? bestInfo = null;
+
             foreach (var item in doc.RootElement.EnumerateArray())
             {
                 var isDraft = item.TryGetProperty("draft", out var d) && d.GetBoolean();
@@ -284,27 +290,207 @@ public sealed class SyncService
                 }
 
                 var cleanTag = tag.TrimStart('v', 'V');
-                if (Version.TryParse(cleanTag, out var latest))
+                if (!Version.TryParse(cleanTag, out var candidate))
                 {
-                    var url = item.TryGetProperty("html_url", out var u)
-                        ? u.GetString() ?? $"https://github.com/{RepoOwner}/{RepoName}/releases/latest"
+                    continue;
+                }
+
+                string? exeUrl = null;
+                string? shaUrl = null;
+                if (item.TryGetProperty("assets", out var assets) && assets.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var asset in assets.EnumerateArray())
+                    {
+                        var name = asset.TryGetProperty("name", out var n) ? n.GetString() ?? "" : "";
+                        var dl = asset.TryGetProperty("browser_download_url", out var u) ? u.GetString() ?? "" : "";
+                        if (string.Equals(name, "Airronscape.exe", StringComparison.OrdinalIgnoreCase))
+                        {
+                            exeUrl = dl;
+                        }
+                        else if (string.Equals(name, "Airronscape.exe.sha256", StringComparison.OrdinalIgnoreCase))
+                        {
+                            shaUrl = dl;
+                        }
+                    }
+                }
+
+                if (string.IsNullOrWhiteSpace(exeUrl))
+                {
+                    continue;
+                }
+
+                if (bestVersion == null || candidate > bestVersion)
+                {
+                    bestVersion = candidate;
+                    var htmlUrl = item.TryGetProperty("html_url", out var hu)
+                        ? hu.GetString() ?? $"https://github.com/{RepoOwner}/{RepoName}/releases/latest"
                         : $"https://github.com/{RepoOwner}/{RepoName}/releases/latest";
 
-                    return new UpdateInfo
+                    bestInfo = new UpdateInfo
                     {
                         LatestTag = tag,
-                        ReleaseUrl = url,
-                        IsNewer = latest > current
+                        ReleaseUrl = htmlUrl,
+                        ExeDownloadUrl = exeUrl,
+                        Sha256DownloadUrl = shaUrl,
+                        IsNewer = candidate > current
                     };
+                }
+            }
+
+            return bestInfo;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    public async Task<bool> DownloadAndApplySelfUpdateAsync(UpdateInfo update, IProgress<string>? progress = null, CancellationToken cancellationToken = default)
+    {
+        var currentExe = Environment.ProcessPath;
+        if (string.IsNullOrWhiteSpace(currentExe) || !File.Exists(currentExe))
+        {
+            return false;
+        }
+
+        string? expectedSha = null;
+        if (!string.IsNullOrWhiteSpace(update.Sha256DownloadUrl))
+        {
+            try
+            {
+                var shaText = await Http.GetStringAsync(update.Sha256DownloadUrl, cancellationToken);
+                var firstToken = shaText.Trim().Split(new[] { ' ', '	', '', '
+' }, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
+                if (!string.IsNullOrWhiteSpace(firstToken) && firstToken.Length == 64)
+                {
+                    expectedSha = firstToken;
+                }
+            }
+            catch
+            {
+                // Proceed without hash if sha256 sidecar could not be fetched.
+            }
+        }
+
+        var stagedExe = currentExe + ".new";
+        progress?.Report($"Downloading Airronscape {update.LatestTag}...");
+        await DownloadVerifiedFileAsync(update.ExeDownloadUrl, stagedExe, expectedSha, cancellationToken);
+
+        var pid = Environment.ProcessId;
+        var scriptPath = Path.Combine(Path.GetTempPath(), $"airronscape-update-{pid}.cmd");
+        var script =
+            "@echo off
+" +
+            "setlocal
+" +
+            "set "COUNT=0"
+" +
+            ":waitloop
+" +
+            $"tasklist /FI "PID eq {pid}" 2>NUL | find /I "{pid}" >NUL
+" +
+            "if errorlevel 1 goto replace
+" +
+            "set /a COUNT+=1
+" +
+            "if %COUNT% GEQ 20 goto replace
+" +
+            "timeout /t 1 /nobreak >NUL
+" +
+            "goto waitloop
+" +
+            ":replace
+" +
+            "timeout /t 1 /nobreak >NUL
+" +
+            $"move /Y "{stagedExe}" "{currentExe}" >NUL 2>&1
+" +
+            "if errorlevel 1 (
+" +
+            "  timeout /t 2 /nobreak >NUL
+" +
+            $"  move /Y "{stagedExe}" "{currentExe}" >NUL 2>&1
+" +
+            ")
+" +
+            $"start "" "{currentExe}"
+" +
+            "del "%~f0" >NUL 2>&1
+";
+
+        await File.WriteAllTextAsync(scriptPath, script, cancellationToken);
+
+        progress?.Report($"Restarting into Airronscape {update.LatestTag}...");
+        Process.Start(new ProcessStartInfo
+        {
+            FileName = "cmd.exe",
+            Arguments = $"/c "{scriptPath}"",
+            CreateNoWindow = true,
+            UseShellExecute = false,
+            WindowStyle = ProcessWindowStyle.Hidden
+        });
+
+        return true;
+    }
+
+    public static void CleanupStagedUpdateFile()
+    {
+        try
+        {
+            var currentExe = Environment.ProcessPath;
+            if (!string.IsNullOrWhiteSpace(currentExe))
+            {
+                var staged = currentExe + ".new";
+                if (File.Exists(staged))
+                {
+                    File.Delete(staged);
                 }
             }
         }
         catch
         {
-            // Non-blocking best-effort update check.
+            // Ignore cleanup errors.
+        }
+    }
+
+    private static async Task DownloadVerifiedFileAsync(string url, string targetPath, string? expectedSha256, CancellationToken cancellationToken)
+    {
+        var dir = Path.GetDirectoryName(targetPath);
+        if (!string.IsNullOrWhiteSpace(dir))
+        {
+            Directory.CreateDirectory(dir);
         }
 
-        return null;
+        var tmpPath = targetPath + ".tmp";
+        try
+        {
+            using var response = await Http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+            response.EnsureSuccessStatusCode();
+            await using (var remoteStream = await response.Content.ReadAsStreamAsync(cancellationToken))
+            await using (var fileStream = File.Create(tmpPath))
+            {
+                await remoteStream.CopyToAsync(fileStream, cancellationToken);
+            }
+
+            if (!string.IsNullOrWhiteSpace(expectedSha256))
+            {
+                var downloadedHash = await ComputeSha256Async(tmpPath, cancellationToken);
+                if (!string.Equals(downloadedHash, expectedSha256, StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new InvalidOperationException($"Checksum mismatch for {Path.GetFileName(targetPath)}.");
+                }
+            }
+
+            File.Move(tmpPath, targetPath, overwrite: true);
+        }
+        catch
+        {
+            if (File.Exists(tmpPath))
+            {
+                File.Delete(tmpPath);
+            }
+            throw;
+        }
     }
 
     private static async Task<string> ComputeSha256Async(string filePath, CancellationToken cancellationToken)

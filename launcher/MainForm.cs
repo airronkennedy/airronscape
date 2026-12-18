@@ -32,6 +32,7 @@ public sealed class MainForm : Form
 
     private readonly Label _jagexStatusLabel = new();
     private readonly Button _jagexToggleButton = new();
+    private readonly Button _openLogButton = new();
 
     private readonly Label _modsHeaderLabel = new();
     private readonly Button _syncButton = new();
@@ -43,9 +44,11 @@ public sealed class MainForm : Form
 
     public MainForm()
     {
+        SyncService.CleanupStagedUpdateFile();
+
         Text = "Airronscape";
-        MinimumSize = new Size(760, 620);
-        Size = new Size(800, 660);
+        MinimumSize = new Size(780, 640);
+        Size = new Size(820, 680);
         StartPosition = FormStartPosition.CenterScreen;
         BackColor = BgDeep;
         ForeColor = TextPrimary;
@@ -58,8 +61,11 @@ public sealed class MainForm : Form
 
         Shown += async (_, _) =>
         {
-            await SyncModsAsync();
-            _ = CheckUpdatesAsync();
+            var updated = await CheckAndApplySelfUpdateAsync();
+            if (!updated)
+            {
+                await SyncModsAsync();
+            }
         };
     }
 
@@ -73,11 +79,11 @@ public sealed class MainForm : Form
             Padding = new Padding(20, 18, 20, 18),
             BackColor = BgDeep
         };
-        root.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // Header
-        root.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // Update banner
-        root.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // RuneLite + Jagex card
-        root.RowStyles.Add(new RowStyle(SizeType.Percent, 100f)); // Mods card
-        root.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // Footer bar
+        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        root.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
+        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         Controls.Add(root);
 
         // 1. Header
@@ -100,7 +106,7 @@ public sealed class MainForm : Form
 
         var subtitleLabel = new Label
         {
-            Text = "Personal RuneLite Mod Launcher  |  Runs Official Unmodified RuneLite",
+            Text = "Personal RuneLite Mod Launcher  |  Works with Official Jagex Launcher",
             Font = new Font("Segoe UI", 9.5f, FontStyle.Regular),
             ForeColor = TextMuted,
             AutoSize = true,
@@ -126,7 +132,7 @@ public sealed class MainForm : Form
         };
         root.Controls.Add(header, 0, 0);
 
-        // 2. Update Banner (hidden unless a newer release is found)
+        // 2. Update Banner
         _updateBanner.Dock = DockStyle.Top;
         _updateBanner.Height = 36;
         _updateBanner.BackColor = Color.FromArgb(27, 42, 74);
@@ -150,16 +156,16 @@ public sealed class MainForm : Form
         _updateBanner.Controls.Add(_updateLink);
         root.Controls.Add(_updateBanner, 0, 1);
 
-        // 3. RuneLite & Jagex Launcher Card
+        // 3. RuneLite & Jagex Launcher Bridge Card
         var rlCard = CreateCardPanel();
         rlCard.Dock = DockStyle.Top;
-        rlCard.Height = 128;
+        rlCard.Height = 136;
         rlCard.Margin = new Padding(0, 0, 0, 14);
         rlCard.Padding = new Padding(16, 12, 16, 12);
 
         var rlTitle = new Label
         {
-            Text = "OFFICIAL RUNELITE",
+            Text = "OFFICIAL RUNELITE & JAGEX LAUNCHER BRIDGE",
             Font = new Font("Segoe UI", 8.5f, FontStyle.Bold),
             ForeColor = TextMuted,
             AutoSize = true,
@@ -200,22 +206,27 @@ public sealed class MainForm : Form
 
         var jagexNoteLabel = new Label
         {
-            Text = "For Jagex Accounts: enable once, sync mods here, then click Play in the Jagex Launcher.",
+            Text = "Click Enable once, then launch RuneLite from the official Jagex Launcher as normal.",
             Font = new Font("Segoe UI", 8.5f, FontStyle.Regular),
             ForeColor = TextMuted,
             AutoSize = true,
-            Location = new Point(16, 100)
+            Location = new Point(16, 102)
         };
 
-        StyleSecondaryButton(_jagexToggleButton, "Enable for Jagex Launcher");
+        StyleSecondaryButton(_openLogButton, "Loader Log");
+        _openLogButton.Size = new Size(96, 32);
+        _openLogButton.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+        _openLogButton.Click += (_, _) => OpenLoaderLog();
+
+        StyleAccentButton(_jagexToggleButton, "Enable for Jagex Launcher", AccentAmber);
         _jagexToggleButton.Size = new Size(192, 32);
         _jagexToggleButton.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-        _jagexToggleButton.Click += (_, _) => ToggleJagexLauncherMode();
+        _jagexToggleButton.Click += async (_, _) => await ToggleJagexBridgeAsync();
 
         rlCard.Controls.AddRange(new Control[]
         {
             rlTitle, _runeLitePathLabel, _browseButton, _getRuneLiteButton,
-            divider, _jagexStatusLabel, jagexNoteLabel, _jagexToggleButton
+            divider, _jagexStatusLabel, jagexNoteLabel, _openLogButton, _jagexToggleButton
         });
 
         rlCard.Resize += (_, _) =>
@@ -226,7 +237,8 @@ public sealed class MainForm : Form
             var pathRight = _getRuneLiteButton.Visible ? _getRuneLiteButton.Left - 12 : _browseButton.Left - 12;
             _runeLitePathLabel.Width = Math.Max(150, pathRight - 16);
             divider.Width = rlCard.ClientSize.Width - 32;
-            _jagexToggleButton.Location = new Point(right - _jagexToggleButton.Width, 82);
+            _jagexToggleButton.Location = new Point(right - _jagexToggleButton.Width, 84);
+            _openLogButton.Location = new Point(_jagexToggleButton.Left - _openLogButton.Width - 8, 84);
         };
         root.Controls.Add(rlCard, 0, 2);
 
@@ -294,10 +306,9 @@ public sealed class MainForm : Form
         _statusLabel.Size = new Size(500, 24);
         _statusLabel.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
 
-        StyleAccentButton(_launchButton, "Launch RuneLite", AccentAmber);
-        _launchButton.Font = new Font("Segoe UI", 10.5f, FontStyle.Bold);
-        _launchButton.ForeColor = Color.FromArgb(15, 20, 34);
-        _launchButton.Size = new Size(184, 42);
+        StyleSecondaryButton(_launchButton, "Launch RuneLite Direct");
+        _launchButton.Font = new Font("Segoe UI", 9.5f, FontStyle.Bold);
+        _launchButton.Size = new Size(184, 40);
         _launchButton.Anchor = AnchorStyles.Top | AnchorStyles.Right;
         _launchButton.Click += (_, _) => LaunchOfficialRuneLite();
 
@@ -305,7 +316,7 @@ public sealed class MainForm : Form
         footer.Controls.Add(_launchButton);
         footer.Resize += (_, _) =>
         {
-            _launchButton.Location = new Point(footer.ClientSize.Width - _launchButton.Width, 2);
+            _launchButton.Location = new Point(footer.ClientSize.Width - _launchButton.Width, 3);
             _statusLabel.Width = Math.Max(150, _launchButton.Left - 16);
         };
         root.Controls.Add(footer, 0, 4);
@@ -360,12 +371,19 @@ public sealed class MainForm : Form
             _getRuneLiteButton.Visible = false;
             _launchButton.Enabled = true;
 
-            var jagexEnabled = _runeLiteService.IsJagexLauncherDevModeEnabled(_runeLitePath);
-            _jagexStatusLabel.Text = jagexEnabled
-                ? "Jagex Launcher Mode: Enabled (settings.json)"
-                : "Jagex Launcher Mode: Off";
-            _jagexStatusLabel.ForeColor = jagexEnabled ? StatusGreen : TextMuted;
-            _jagexToggleButton.Text = jagexEnabled ? "Disable for Jagex Launcher" : "Enable for Jagex Launcher";
+            var installed = _runeLiteService.IsJagexBridgeInstalled(_runeLitePath);
+            if (installed)
+            {
+                _jagexStatusLabel.Text = "Jagex Launcher Bridge: Installed - launch RuneLite from the Jagex Launcher";
+                _jagexStatusLabel.ForeColor = StatusGreen;
+                StyleSecondaryButton(_jagexToggleButton, "Disable Jagex Bridge");
+            }
+            else
+            {
+                _jagexStatusLabel.Text = "Jagex Launcher Bridge: Not installed";
+                _jagexStatusLabel.ForeColor = StatusWarn;
+                StyleAccentButton(_jagexToggleButton, "Enable for Jagex Launcher", AccentAmber);
+            }
             _jagexToggleButton.Enabled = true;
         }
         else
@@ -375,13 +393,12 @@ public sealed class MainForm : Form
             _getRuneLiteButton.Visible = true;
             _launchButton.Enabled = false;
 
-            _jagexStatusLabel.Text = "Jagex Launcher Mode: RuneLite not detected";
+            _jagexStatusLabel.Text = "Jagex Launcher Bridge: RuneLite not detected";
             _jagexStatusLabel.ForeColor = TextMuted;
-            _jagexToggleButton.Text = "Enable for Jagex Launcher";
+            StyleSecondaryButton(_jagexToggleButton, "Enable for Jagex Launcher");
             _jagexToggleButton.Enabled = false;
         }
 
-        // Trigger layout recalculation for right-aligned buttons.
         PerformLayout();
     }
 
@@ -402,32 +419,68 @@ public sealed class MainForm : Form
         }
     }
 
-    private void ToggleJagexLauncherMode()
+    private async Task ToggleJagexBridgeAsync()
     {
         if (string.IsNullOrWhiteSpace(_runeLitePath))
         {
             return;
         }
 
+        _jagexToggleButton.Enabled = false;
         try
         {
-            var currentlyEnabled = _runeLiteService.IsJagexLauncherDevModeEnabled(_runeLitePath);
-            _runeLiteService.SetJagexLauncherDevMode(_runeLitePath, !currentlyEnabled);
-            RefreshRuneLiteUi();
-
-            if (!currentlyEnabled)
+            var currentlyInstalled = _runeLiteService.IsJagexBridgeInstalled(_runeLitePath);
+            if (!currentlyInstalled)
             {
-                SetStatus("Enabled Jagex Launcher mode (backed up settings.json).", StatusGreen);
+                var progress = new Progress<string>(msg => SetStatus(msg, AccentBlue));
+                await _syncService.EnsureLoaderJarCachedAsync(progress);
+                _runeLiteService.InstallJagexBridge(_runeLitePath, _syncService.CachedLoaderJarPath);
+                RefreshRuneLiteUi();
+                SetStatus("Jagex Launcher Bridge installed (config.json backed up). Launch RuneLite from the Jagex Launcher.", StatusGreen);
             }
             else
             {
-                SetStatus("Disabled Jagex Launcher mode in RuneLite settings.json.", TextMuted);
+                _runeLiteService.UninstallJagexBridge(_runeLitePath);
+                RefreshRuneLiteUi();
+                SetStatus("Jagex Launcher Bridge removed and original RuneLite config.json restored.", TextMuted);
             }
         }
         catch (Exception ex)
         {
-            SetStatus($"Could not update RuneLite settings.json: {ex.Message}", StatusRed);
+            RefreshRuneLiteUi();
+            SetStatus($"Could not update Jagex Launcher Bridge: {ex.Message}", StatusRed);
         }
+    }
+
+    private async Task<bool> CheckAndApplySelfUpdateAsync()
+    {
+        var update = await _syncService.CheckForLauncherUpdateAsync();
+        if (update is not { IsNewer: true })
+        {
+            return false;
+        }
+
+        _updateReleaseUrl = update.ReleaseUrl;
+        _updateLink.Text = $"Updating Airronscape launcher to {update.LatestTag}...";
+        _updateBanner.Visible = true;
+
+        try
+        {
+            var progress = new Progress<string>(msg => SetStatus(msg, AccentAmber));
+            var launchedUpdater = await _syncService.DownloadAndApplySelfUpdateAsync(update, progress);
+            if (launchedUpdater)
+            {
+                Application.Exit();
+                return true;
+            }
+        }
+        catch (Exception ex)
+        {
+            _updateLink.Text = $"Launcher update {update.LatestTag} available - Click here to download manually";
+            SetStatus($"Auto-update skipped ({ex.Message}). Continuing with mod sync...", StatusWarn);
+        }
+
+        return false;
     }
 
     private async Task SyncModsAsync()
@@ -445,38 +498,32 @@ public sealed class MainForm : Form
         {
             var progress = new Progress<string>(msg => SetStatus(msg, AccentBlue));
             var result = await _syncService.SyncAsync(progress);
+            _runeLiteService.RefreshInstalledLoaderJarIfPresent(_runeLitePath, _syncService.CachedLoaderJarPath);
             RenderModList(result.Plugins);
+            RefreshRuneLiteUi();
 
             var activeCount = result.Plugins.Count(p => p.Enabled);
-            var summary = $"Synced {result.Plugins.Count} mod(s) ({activeCount} active, {result.Downloaded} downloaded, {result.UpToDate} up to date";
+            var bridgeReady = _runeLiteService.IsJagexBridgeInstalled(_runeLitePath);
+            var summary = $"{result.Plugins.Count} mod(s) synced ({activeCount} active, {result.Downloaded} downloaded, {result.UpToDate} up to date";
             if (result.Removed > 0)
             {
                 summary += $", {result.Removed} retired";
             }
-            summary += ").";
+            summary += bridgeReady
+                ? "). Ready - open RuneLite from Jagex Launcher."
+                : "). Click Enable for Jagex Launcher to activate.";
 
             SetStatus(summary, StatusGreen);
         }
         catch (Exception ex)
         {
             RenderModList(_syncService.LoadManagedState().Plugins);
-            SetStatus($"Sync failed (offline or release unavailable): {ex.Message}", StatusRed);
+            SetStatus($"Sync failed: {ex.Message}", StatusRed);
         }
         finally
         {
             _isSyncing = false;
             _syncButton.Enabled = true;
-        }
-    }
-
-    private async Task CheckUpdatesAsync()
-    {
-        var update = await _syncService.CheckForLauncherUpdateAsync();
-        if (update is { IsNewer: true })
-        {
-            _updateReleaseUrl = update.ReleaseUrl;
-            _updateLink.Text = $"Launcher update available ({update.LatestTag}) - Click here to download";
-            _updateBanner.Visible = true;
         }
     }
 
@@ -611,7 +658,7 @@ public sealed class MainForm : Form
         try
         {
             _runeLiteService.LaunchRuneLite(_runeLitePath);
-            SetStatus("Launched official RuneLite with Airronscape mods enabled.", StatusGreen);
+            SetStatus("Launched official RuneLite directly (for Jagex Accounts, launch from Jagex Launcher).", StatusGreen);
         }
         catch (Exception ex)
         {
@@ -633,6 +680,37 @@ public sealed class MainForm : Form
         catch (Exception ex)
         {
             SetStatus($"Could not open mods folder: {ex.Message}", StatusRed);
+        }
+    }
+
+    private void OpenLoaderLog()
+    {
+        try
+        {
+            var logPath = _syncService.LoaderLogPath;
+            if (File.Exists(logPath))
+            {
+                Process.Start(new ProcessStartInfo
+                {
+                    FileName = logPath,
+                    UseShellExecute = true
+                });
+            }
+            else
+            {
+                var logsDir = Path.GetDirectoryName(logPath) ?? _syncService.RuneLiteDir;
+                Directory.CreateDirectory(logsDir);
+                Process.Start(new ProcessStartInfo
+                {
+                    FileName = logsDir,
+                    UseShellExecute = true
+                });
+                SetStatus("No loader log yet. Launch RuneLite from the Jagex Launcher once to generate it.", TextMuted);
+            }
+        }
+        catch (Exception ex)
+        {
+            SetStatus($"Could not open loader log: {ex.Message}", StatusRed);
         }
     }
 

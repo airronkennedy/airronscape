@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - 'plugins/**'
+      - 'loader/**'
       - '.github/workflows/build-plugins.yml'
   workflow_dispatch:
 
@@ -30,6 +31,10 @@ jobs:
         with:
           gradle-version: '8.10.2'
 
+      - name: Build Airronscape Jagex Launcher Bridge (airronscape-loader.jar)
+        working-directory: loader
+        run: gradle build --no-daemon
+
       - name: Build all RuneLite plugins
         working-directory: plugins
         run: gradle build --no-daemon
@@ -52,6 +57,14 @@ jobs:
           if dist_dir.exists():
               shutil.rmtree(dist_dir)
           dist_dir.mkdir(parents=True)
+
+          # Copy airronscape-loader.jar
+          loader_src = pathlib.Path("loader/build/libs/airronscape-loader.jar")
+          if not loader_src.is_file():
+              raise SystemExit(f"Expected loader jar not found: {loader_src}")
+          loader_dest = dist_dir / "airronscape-loader.jar"
+          shutil.copy2(loader_src, loader_dest)
+          loader_sha = hashlib.sha256(loader_dest.read_bytes()).hexdigest()
 
           entries = []
           for subdir in sorted(plugins_root.iterdir()):
@@ -86,13 +99,18 @@ jobs:
           manifest = {
               "schemaVersion": 1,
               "updatedAt": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+              "loader": {
+                  "jarName": "airronscape-loader.jar",
+                  "downloadUrl": f"https://github.com/{repo}/releases/download/plugins-latest/airronscape-loader.jar",
+                  "sha256": loader_sha,
+              },
               "plugins": entries,
           }
           (dist_dir / "manifest.json").write_text(
               json.dumps(manifest, indent=2) + "\n",
               encoding="utf-8",
           )
-          print(f"Packaged {len(entries)} plugin(s):")
+          print(f"Packaged loader ({loader_sha[:12]}...) + {len(entries)} plugin(s):")
           for e in entries:
               print(f"  - {e['id']} ({e['jarName']}) sha256={e['sha256'][:12]}...")
           PY
@@ -102,10 +120,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           if ! gh release view plugins-latest >/dev/null 2>&1; then
-            gh release create plugins-latest               --title "Airronscape Plugins (Latest)"               --notes "Rolling release containing all auto-built Airronscape RuneLite plugins and manifest.json."               --latest=false               dist-plugins/*
+            gh release create plugins-latest               --title "Airronscape Plugins (Latest)"               --notes "Rolling release containing all auto-built Airronscape RuneLite plugins, airronscape-loader.jar, and manifest.json."               --latest=false               dist-plugins/*
           else
             gh release upload plugins-latest dist-plugins/* --clobber
-            # Remove stale jar assets that are no longer in dist-plugins
             CURRENT_ASSETS=$(gh release view plugins-latest --json assets -q '.assets[].name')
             for asset in $CURRENT_ASSETS; do
               if [ ! -f "dist-plugins/$asset" ]; then
