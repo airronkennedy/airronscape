@@ -24,9 +24,10 @@ If you sign in through the official Jagex Launcher:
 3. Launch RuneLite from the official Jagex Launcher as normal.
 4. You can click **Disable for Jagex Launcher** at any time to revert `settings.json`.
 
-## Starter Mod Included
+## Included Mods
 
 - **Airronscape HUD (`airronscape-core`)**: Configurable RuneLite overlay displaying the Airronscape badge, session uptime timer, and an optional custom status line. Configurable in RuneLite's Plugin Sidebar under **Airronscape HUD**.
+- **Airronscape Sailing Navigator (`airronscape-sailing`)**: Interactive World Map route drawing, camera-yaw-aware directional navigation arrow, level-based sea monster and environmental hazard warnings, and a complete searchable OSRS Sailing salvage & hook guide.
 
 ## Adding New Mods
 
