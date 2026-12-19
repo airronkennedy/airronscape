@@ -199,13 +199,13 @@ public interface FirstPersonConfig extends Config
 	@ConfigItem(
 		keyName = "enableControllerSupport",
 		name = "Enable Controller Support",
-		description = "Enable 1:1 Windows XInput controller support (Right Stick look, Left Stick cursor, A/B click, R3/Back toggle FP).",
+		description = "Legacy built-in controller support (off by default - use the standalone Airronscape Controller plugin instead so buttons don't double-fire).",
 		section = controllerSection,
 		position = 0
 	)
 	default boolean enableControllerSupport()
 	{
-		return true;
+		return false;
 	}
 
 	@Range(min = 20, max = 200)

@@ -1,0 +1,6 @@
+{
+  "id": "airronscape-controller",
+  "name": "Airronscape Controller",
+  "description": "Customizable, strictly 1:1 Windows XInput controller support for any RuneLite camera mode, with stick cursor and camera look, precision slow-down, cursor lock for High Alchemy, and fully rebindable buttons.",
+  "version": "1.0.0"
+}

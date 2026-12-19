@@ -1,0 +1,340 @@
+package com.airronscape.controller;
+
+import net.runelite.client.config.Config;
+import net.runelite.client.config.ConfigGroup;
+import net.runelite.client.config.ConfigItem;
+import net.runelite.client.config.ConfigSection;
+import net.runelite.client.config.Range;
+import net.runelite.client.config.Units;
+
+@ConfigGroup("airronscapeController")
+public interface AirronscapeControllerConfig extends Config
+{
+	@ConfigSection(name = "Controller", description = "Controller slot and status overlay.", position = 0)
+	String controllerSection = "controller";
+
+	@ConfigSection(name = "Sticks", description = "Stick modes, cursor speed, precision, and cursor lock.", position = 1)
+	String sticksSection = "sticks";
+
+	@ConfigSection(name = "Button Bindings", description = "Choose the 1:1 action for each controller button.", position = 2, closedByDefault = true)
+	String bindingsSection = "bindings";
+
+	@ConfigItem(
+		keyName = "controllerSlot",
+		name = "Controller Slot",
+		description = "Auto uses the first connected controller (slots 1-4).",
+		section = controllerSection,
+		position = 0
+	)
+	default ControllerSlot controllerSlot()
+	{
+		return ControllerSlot.AUTO;
+	}
+
+	@ConfigItem(
+		keyName = "showStatusOverlay",
+		name = "Show Status Overlay",
+		description = "Show a small PAD badge while a controller is connected (PAD LOCKED while Cursor Lock is on).",
+		section = controllerSection,
+		position = 1
+	)
+	default boolean showStatusOverlay()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "leftStickMode",
+		name = "Left Stick Mode",
+		description = "What the left analog stick controls.",
+		section = sticksSection,
+		position = 0
+	)
+	default StickMode leftStickMode()
+	{
+		return StickMode.MOUSE_CURSOR;
+	}
+
+	@ConfigItem(
+		keyName = "rightStickMode",
+		name = "Right Stick Mode",
+		description = "What the right analog stick controls.",
+		section = sticksSection,
+		position = 1
+	)
+	default StickMode rightStickMode()
+	{
+		return StickMode.CAMERA_LOOK;
+	}
+
+	@Range(min = 100, max = 1600)
+	@ConfigItem(
+		keyName = "cursorSpeed",
+		name = "Cursor Speed",
+		description = "Mouse cursor speed in pixels per second at full stick tilt.",
+		section = sticksSection,
+		position = 2
+	)
+	default int cursorSpeed()
+	{
+		return 650;
+	}
+
+	@Range(min = 10, max = 75)
+	@Units(Units.PERCENT)
+	@ConfigItem(
+		keyName = "precisionMultiplier",
+		name = "Precision Slow-Down",
+		description = "Cursor speed while holding the Precision Hold button, as a percentage of normal speed.",
+		section = sticksSection,
+		position = 3
+	)
+	default int precisionMultiplier()
+	{
+		return 30;
+	}
+
+	@ConfigItem(
+		keyName = "cursorLockEnabled",
+		name = "Cursor Lock",
+		description = "Locks the cursor in place so stick movement cannot move it (toggleable with the Toggle Cursor Lock button, default L3).",
+		section = sticksSection,
+		position = 4
+	)
+	default boolean cursorLockEnabled()
+	{
+		return false;
+	}
+
+	@Range(min = 20, max = 200)
+	@ConfigItem(
+		keyName = "lookSensitivity",
+		name = "Camera Look Sensitivity",
+		description = "Camera rotation speed for sticks set to Camera Look.",
+		section = sticksSection,
+		position = 5
+	)
+	default int lookSensitivity()
+	{
+		return 100;
+	}
+
+	@Range(min = 5, max = 40)
+	@Units(Units.PERCENT)
+	@ConfigItem(
+		keyName = "stickDeadzone",
+		name = "Stick Deadzone",
+		description = "Analog stick deadzone percentage to prevent drift.",
+		section = sticksSection,
+		position = 6
+	)
+	default int stickDeadzone()
+	{
+		return 18;
+	}
+
+	@ConfigItem(
+		keyName = "invertCameraY",
+		name = "Invert Camera Y",
+		description = "Invert vertical camera look.",
+		section = sticksSection,
+		position = 7
+	)
+	default boolean invertCameraY()
+	{
+		return false;
+	}
+
+	@ConfigItem(
+		keyName = "bindA",
+		name = "A Button",
+		description = "1:1 action for A Button.",
+		section = bindingsSection,
+		position = 0
+	)
+	default ControllerAction bindA()
+	{
+		return ControllerAction.LEFT_CLICK;
+	}
+
+	@ConfigItem(
+		keyName = "bindB",
+		name = "B Button",
+		description = "1:1 action for B Button.",
+		section = bindingsSection,
+		position = 1
+	)
+	default ControllerAction bindB()
+	{
+		return ControllerAction.RIGHT_CLICK;
+	}
+
+	@ConfigItem(
+		keyName = "bindX",
+		name = "X Button",
+		description = "1:1 action for X Button.",
+		section = bindingsSection,
+		position = 2
+	)
+	default ControllerAction bindX()
+	{
+		return ControllerAction.KEY_SHIFT;
+	}
+
+	@ConfigItem(
+		keyName = "bindY",
+		name = "Y Button",
+		description = "1:1 action for Y Button.",
+		section = bindingsSection,
+		position = 3
+	)
+	default ControllerAction bindY()
+	{
+		return ControllerAction.KEY_SPACE;
+	}
+
+	@ConfigItem(
+		keyName = "bindLB",
+		name = "LB (Left Bumper)",
+		description = "1:1 action for LB (Left Bumper).",
+		section = bindingsSection,
+		position = 4
+	)
+	default ControllerAction bindLB()
+	{
+		return ControllerAction.SCROLL_DOWN;
+	}
+
+	@ConfigItem(
+		keyName = "bindRB",
+		name = "RB (Right Bumper)",
+		description = "1:1 action for RB (Right Bumper).",
+		section = bindingsSection,
+		position = 5
+	)
+	default ControllerAction bindRB()
+	{
+		return ControllerAction.SCROLL_UP;
+	}
+
+	@ConfigItem(
+		keyName = "bindLT",
+		name = "LT (Left Trigger)",
+		description = "1:1 action for LT (Left Trigger).",
+		section = bindingsSection,
+		position = 6
+	)
+	default ControllerAction bindLT()
+	{
+		return ControllerAction.PRECISION_HOLD;
+	}
+
+	@ConfigItem(
+		keyName = "bindRT",
+		name = "RT (Right Trigger)",
+		description = "1:1 action for RT (Right Trigger).",
+		section = bindingsSection,
+		position = 7
+	)
+	default ControllerAction bindRT()
+	{
+		return ControllerAction.LEFT_CLICK;
+	}
+
+	@ConfigItem(
+		keyName = "bindL3",
+		name = "L3 (Left Stick Click)",
+		description = "1:1 action for L3 (Left Stick Click).",
+		section = bindingsSection,
+		position = 8
+	)
+	default ControllerAction bindL3()
+	{
+		return ControllerAction.TOGGLE_CURSOR_LOCK;
+	}
+
+	@ConfigItem(
+		keyName = "bindR3",
+		name = "R3 (Right Stick Click)",
+		description = "1:1 action for R3 (Right Stick Click).",
+		section = bindingsSection,
+		position = 9
+	)
+	default ControllerAction bindR3()
+	{
+		return ControllerAction.KEY_F8;
+	}
+
+	@ConfigItem(
+		keyName = "bindStart",
+		name = "Start / Menu",
+		description = "1:1 action for Start / Menu.",
+		section = bindingsSection,
+		position = 10
+	)
+	default ControllerAction bindStart()
+	{
+		return ControllerAction.KEY_ESC;
+	}
+
+	@ConfigItem(
+		keyName = "bindBack",
+		name = "Back / View",
+		description = "1:1 action for Back / View.",
+		section = bindingsSection,
+		position = 11
+	)
+	default ControllerAction bindBack()
+	{
+		return ControllerAction.KEY_F1;
+	}
+
+	@ConfigItem(
+		keyName = "bindDpadUp",
+		name = "D-Pad Up",
+		description = "1:1 action for D-Pad Up.",
+		section = bindingsSection,
+		position = 12
+	)
+	default ControllerAction bindDpadUp()
+	{
+		return ControllerAction.KEY_F1;
+	}
+
+	@ConfigItem(
+		keyName = "bindDpadRight",
+		name = "D-Pad Right",
+		description = "1:1 action for D-Pad Right.",
+		section = bindingsSection,
+		position = 13
+	)
+	default ControllerAction bindDpadRight()
+	{
+		return ControllerAction.KEY_F2;
+	}
+
+	@ConfigItem(
+		keyName = "bindDpadDown",
+		name = "D-Pad Down",
+		description = "1:1 action for D-Pad Down.",
+		section = bindingsSection,
+		position = 14
+	)
+	default ControllerAction bindDpadDown()
+	{
+		return ControllerAction.KEY_F3;
+	}
+
+	@ConfigItem(
+		keyName = "bindDpadLeft",
+		name = "D-Pad Left",
+		description = "1:1 action for D-Pad Left.",
+		section = bindingsSection,
+		position = 15
+	)
+	default ControllerAction bindDpadLeft()
+	{
+		return ControllerAction.KEY_F4;
+	}
+
+}
