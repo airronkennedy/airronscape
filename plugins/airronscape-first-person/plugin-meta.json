@@ -1,0 +1,6 @@
+{
+  "id": "airronscape-first-person",
+  "name": "Airronscape First Person",
+  "description": "True eye-level first-person perspective camera with unlocked horizon pitch, Sailing boat support, auto-hidden player model, and instant F8 toggle.",
+  "version": "1.0.0"
+}
