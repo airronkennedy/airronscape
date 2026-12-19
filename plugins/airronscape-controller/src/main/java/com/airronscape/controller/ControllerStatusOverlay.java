@@ -18,12 +18,10 @@ public class ControllerStatusOverlay extends Overlay
 	private static final Color AIM_BORDER_COLOR = new Color(255, 214, 102, 220);
 	private static final Color FREE_BORDER_COLOR = new Color(96, 195, 255, 210);
 	private static final Color LOCK_BORDER_COLOR = new Color(255, 184, 77, 220);
-	private static final Color REPEAT_BORDER_COLOR = new Color(255, 112, 82, 235);
 
 	private static final Color AIM_DOT_COLOR = new Color(255, 214, 102);
 	private static final Color FREE_DOT_COLOR = new Color(80, 220, 140);
 	private static final Color LOCK_DOT_COLOR = new Color(255, 184, 77);
-	private static final Color REPEAT_DOT_COLOR = new Color(255, 112, 82);
 
 	private static final Color TEXT_COLOR = new Color(238, 244, 250);
 	private static final Font BADGE_FONT = new Font("SansSerif", Font.BOLD, 11);
@@ -50,7 +48,6 @@ public class ControllerStatusOverlay extends Overlay
 
 		boolean locked = manager.isCursorLocked();
 		boolean aim = manager.isCrosshairAim();
-		boolean repeating = manager.isRepeatClickActive();
 
 		StringBuilder sb = new StringBuilder();
 		if (locked)
@@ -65,20 +62,11 @@ public class ControllerStatusOverlay extends Overlay
 		{
 			sb.append("PAD | FREE");
 		}
-		if (repeating)
-		{
-			sb.append(" | AUTO CLICK ON");
-		}
 		String label = sb.toString();
 
 		Color borderColor;
 		Color dotColor;
-		if (repeating)
-		{
-			borderColor = REPEAT_BORDER_COLOR;
-			dotColor = REPEAT_DOT_COLOR;
-		}
-		else if (locked)
+		if (locked)
 		{
 			borderColor = LOCK_BORDER_COLOR;
 			dotColor = LOCK_DOT_COLOR;

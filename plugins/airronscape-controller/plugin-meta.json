@@ -2,5 +2,5 @@
   "id": "airronscape-controller",
   "name": "Airronscape Controller",
   "description": "Customizable Windows XInput controller support with Skyrim-style Crosshair Aim and Free Cursor toggle, precision cursor, cursor lock, X-button Shift+Click drop, and Y-button repeat left-click (3.0-3.5s).",
-  "version": "1.0.3"
+  "version": "1.0.4"
 }

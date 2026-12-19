@@ -24,6 +24,8 @@ public class AirronscapeControllerPlugin extends Plugin
 	private static final String CONFIG_GROUP = "airronscapeController";
 	private static final String KEY_CROSSHAIR_AIM = "crosshairAimEnabled";
 	private static final String KEY_DEFAULT_OFF_MIGRATION = "crosshairAimDefaultOff103";
+	private static final String KEY_BIND_Y = "bindY";
+	private static final String KEY_BIND_Y_REPEAT_MIGRATION = "bindYRepeatDefault104";
 
 	@Inject
 	private AirronscapeControllerConfig config;
@@ -39,6 +41,9 @@ public class AirronscapeControllerPlugin extends Plugin
 
 	@Inject
 	private ControllerStatusOverlay overlay;
+
+	@Inject
+	private RepeatClickOverlay repeatClickOverlay;
 
 	@Inject
 	private ControllerManager manager;
@@ -94,11 +99,19 @@ public class AirronscapeControllerPlugin extends Plugin
 			configManager.unsetConfiguration(CONFIG_GROUP, KEY_CROSSHAIR_AIM);
 			configManager.setConfiguration(CONFIG_GROUP, KEY_DEFAULT_OFF_MIGRATION, "true");
 		}
+		// One-time migration for v1.0.4: make Y default to Repeat Left Click even if an older
+		// binding was saved. It only runs once, so Y can still be rebound afterwards.
+		if (!"true".equals(configManager.getConfiguration(CONFIG_GROUP, KEY_BIND_Y_REPEAT_MIGRATION)))
+		{
+			configManager.unsetConfiguration(CONFIG_GROUP, KEY_BIND_Y);
+			configManager.setConfiguration(CONFIG_GROUP, KEY_BIND_Y_REPEAT_MIGRATION, "true");
+		}
 		manager.startUp();
 		manager.setCrosshairAim(config.crosshairAimEnabled());
 		keyManager.registerKeyListener(crosshairAimHotkey);
 		keyManager.registerKeyListener(escapeListener);
 		overlayManager.add(overlay);
+		overlayManager.add(repeatClickOverlay);
 	}
 
 
@@ -109,6 +122,7 @@ public class AirronscapeControllerPlugin extends Plugin
 		keyManager.unregisterKeyListener(escapeListener);
 		manager.shutDown();
 		overlayManager.remove(overlay);
+		overlayManager.remove(repeatClickOverlay);
 	}
 
 	private void setCrosshairAim(boolean enabled)

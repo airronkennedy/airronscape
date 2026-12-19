@@ -36,7 +36,7 @@ public interface AirronscapeControllerConfig extends Config
 	@ConfigItem(
 		keyName = "showStatusOverlay",
 		name = "Show Status Overlay",
-		description = "Show a small on-screen PAD badge with the active mode (AIM, FREE, LOCKED, AUTO CLICK ON).",
+		description = "Show a small on-screen PAD badge with the active mode (AIM, FREE, LOCKED) and the Y REPEAT on/off pill.",
 		section = controllerSection,
 		position = 1
 	)
