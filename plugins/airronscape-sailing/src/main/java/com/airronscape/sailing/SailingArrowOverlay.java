@@ -66,8 +66,8 @@ public class SailingArrowOverlay extends Overlay
 
 		// Compass bearing clockwise from North (0 = N, PI/2 = E, PI = S, -PI/2 = W)
 		double bearingRad = Math.atan2(dx, dy);
-		// RuneLite cameraYaw: 0 = N, 512 = W, 1024 = S, 1536 = E
-		double cameraRad = client.getCameraYaw() * (2.0 * Math.PI / 2048.0);
+		// RuneLite cameraYaw is JAU14 (0..16383): 0 = N, 4096 = W, 8192 = S, 12288 = E
+		double cameraRad = client.getCameraYaw() * (2.0 * Math.PI / 16384.0);
 		double screenAngleRad = bearingRad + cameraRad;
 
 		String heading = toCardinal(bearingRad);
