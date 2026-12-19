@@ -152,13 +152,87 @@ public interface AirronscapeToonConfig extends Config
 	}
 
 	@ConfigItem(
+		keyName = "stylizedMaterials",
+		name = "Stylized Materials",
+		description = "Applies cartoon material shaders to water, foliage, wood, stone, and metallic armor or weapons to match the active theme.",
+		section = toonSection,
+		position = 9
+	)
+	default boolean stylizedMaterials()
+	{
+		return true;
+	}
+
+	@Range(min = 0, max = 100)
+	@Units(Units.PERCENT)
+	@ConfigItem(
+		keyName = "materialIntensity",
+		name = "Material Intensity",
+		description = "Strength of procedural cartoon water, foliage, wood, stone, and metallic surface stylization.",
+		section = toonSection,
+		position = 10
+	)
+	default int materialIntensity()
+	{
+		return 85;
+	}
+
+	@ConfigItem(
+		keyName = "directionalLighting",
+		name = "Directional Toon Lighting",
+		description = "Computes 3D face normals for crisp directional sun cel-shading across characters, buildings, terrain, and boats.",
+		section = toonSection,
+		position = 11
+	)
+	default boolean directionalLighting()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "cartoonRimLight",
+		name = "Cartoon Rim Light",
+		description = "Adds a crisp comic/anime rim highlight along character, armor, boat, and building silhouettes.",
+		section = toonSection,
+		position = 12
+	)
+	default boolean cartoonRimLight()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "taperedOutlines",
+		name = "Distance-Tapered Outlines",
+		description = "Keeps ink outlines bold on nearby characters and objects while tapering them cleanly into the distance.",
+		section = toonSection,
+		position = 13
+	)
+	default boolean taperedOutlines()
+	{
+		return true;
+	}
+
+	@ConfigItem(
 		keyName = "stylizedSky",
 		name = "Stylized Cartoon Sky",
 		description = "Replaces flat sky color with a preset-matched cartoon sky gradient while keeping underground caves dark.",
 		section = toonSection,
-		position = 9
+		position = 14
 	)
 	default boolean stylizedSky()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "cartoonClouds",
+		name = "Cartoon Clouds & Sun",
+		description = "Adds flat-shaded drifting cartoon clouds and a stylized sun disc to the sky.",
+		section = toonSection,
+		position = 15
+	)
+	default boolean cartoonClouds()
 	{
 		return true;
 	}
@@ -168,7 +242,7 @@ public interface AirronscapeToonConfig extends Config
 		name = "Keep UI Crisp",
 		description = "Keeps chatbox, inventory, minimap, and menus razor-sharp and unfiltered while stylizing only the 3D world.",
 		section = toonSection,
-		position = 10
+		position = 16
 	)
 	default boolean keepUiCrisp()
 	{

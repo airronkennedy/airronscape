@@ -1,22 +1,20 @@
-# Airronscape Toon
+# Airronscape Toon (v2.0.0)
 
-A 100% visual, Jagex-safe OpenGL 3.3 GPU renderer plugin for RuneLite that transforms Old School RuneScape into a cartoon / cel-shaded visual style while keeping all 2D UI (chatbox, inventory, minimap, and menus) razor-sharp.
+A 100% visual, Jagex-safe OpenGL 3.3 GPU renderer plugin for RuneLite that transforms Old School RuneScape into a dramatic, clean, hand-stylized cartoon world while keeping all 2D UI (chatbox, inventory, minimap, and menus) razor-sharp.
+
+## What Is New in v2.0.0
+
+- **True 3D Geometric Cel-Shading:** Computes flat-shaded world-space face normals in the 3D shader pass for crisp directional sun lighting and stepped shadow bands.
+- **Cartoon Rim Lighting:** Adds clean Fresnel silhouette highlights on characters, NPCs, armor, boats, trees, and buildings.
+- **Procedural Stylized Materials:** Theme-aware surface styling for animated cartoon ocean water with stepped foam crests, vibrant painterly foliage and grass, stylized wood planks and masonry, and metallic specular shine on armor and weapons.
+- **Distance-Tapered Ink Outlines:** Bold, clean ink lines on nearby characters and geometry that taper smoothly with distance so the horizon stays crisp and readable.
+- **Stylized Sky, Cartoon Clouds & Sun:** Camera-anchored drifting flat-shaded cartoon clouds and a stylized sun disc on overworld skies while keeping underground caves dark.
 
 ## Visual Presets
 
-- **Comic / Borderlands (Default):** Bold black ink outlines on 3D geometry silhouettes and interior details, crisp stepped cel-shading, punchy graphic-novel contrast, and a vivid stylized sky.
-- **Wind Waker:** Bright 3-band cel-shading, clean dark outlines, vibrant turquoise seas, bright emerald grass, and a sunlit cerulean sky.
-- **Cozy Storybook:** Warm golden-hour pastel cel-shading, soft sepia hand-inked outlines, and gentle warm atmospheric haze.
-
-## Settings
-
-- **Visual Preset:** Switch live between Comic / Borderlands, Wind Waker, and Cozy Storybook.
-- **Outline Strength & Thickness:** Tune ink opacity (0-100%) and line weight (1-6 px).
-- **Cel-Shading Intensity & Bands:** Adjust stepped lighting strength and band count (2-6).
-- **Color Saturation & Contrast:** Fine-tune vibrancy and contrast on top of any preset.
-- **Stylized Cartoon Sky:** Replaces flat sky backgrounds with preset-matched cartoon skies while keeping underground caves dark.
-- **Comic Shadow Crosshatch:** Crosshatch and halftone dots inside dark shadow bands for Comic / Borderlands (on by default), with a Crosshatch Strength slider.
-- **Keep UI Crisp:** Keeps OSRS 2D UI completely sharp and unfiltered (enabled by default).
+- **Comic / Borderlands (Default):** Bold black ink outlines, stark 3-tone cel shading, comic shadow crosshatching and halftone dots, crisp rim highlights, and punchy graphic-novel colors.
+- **Wind Waker:** Vibrant turquoise stylized ocean with white foam, lush emerald grass, bright 3-band sunlit cel shading, and clean deep-navy outlines.
+- **Cozy Storybook:** Warm golden-hour illustrated palette, soft plum shadows, warm sepia hand-inked outlines, and golden sunset sky.
 
 ## GPU / 117 HD Compatibility
 

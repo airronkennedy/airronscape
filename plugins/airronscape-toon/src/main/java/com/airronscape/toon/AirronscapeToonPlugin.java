@@ -144,7 +144,7 @@ public class AirronscapeToonPlugin extends Plugin implements DrawCallbacks
 	private GLCapabilities glCapabilities;
 
 	static final Shader PROGRAM = new Shader()
-		.add(GL_VERTEX_SHADER, "vert.glsl")
+		.add(GL_VERTEX_SHADER, "toon_vert.glsl")
 		.add(GL_FRAGMENT_SHADER, "toon_frag.glsl");
 
 	static final Shader UI_PROGRAM = new Shader()
@@ -177,6 +177,8 @@ public class AirronscapeToonPlugin extends Plugin implements DrawCallbacks
 	private int texSceneDepth;
 	private boolean postFboReady;
 	private float lastCameraPitch = 0.35f;
+	private float lastCameraYaw = 0f;
+	private final long startTimeNanos = System.nanoTime();
 
 	private int textureArrayId;
 
@@ -294,6 +296,11 @@ public class AirronscapeToonPlugin extends Plugin implements DrawCallbacks
 	private int uniToonPreset;
 	private int uniToonCelIntensity;
 	private int uniToonCelBands;
+	private int uniToonTime;
+	private int uniToonMaterials;
+	private int uniToonMaterialIntensity;
+	private int uniToonDirLight;
+	private int uniToonRimLight;
 
 	private int uniPostSceneColor;
 	private int uniPostSceneDepth;
@@ -305,8 +312,12 @@ public class AirronscapeToonPlugin extends Plugin implements DrawCallbacks
 	private int uniPostContrast;
 	private int uniPostStylizedSky;
 	private int uniPostCameraPitch;
+	private int uniPostCameraYaw;
+	private int uniPostToonTime;
 	private int uniPostComicHalftone;
 	private int uniPostHalftoneStrength;
+	private int uniPostCartoonClouds;
+	private int uniPostTaperedOutlines;
 	static int uniBase;
 
 	static final float[] IDENTITY = Mat4.identity();
@@ -692,6 +703,11 @@ public class AirronscapeToonPlugin extends Plugin implements DrawCallbacks
 		uniToonPreset = glGetUniformLocation(glProgram, "toonPreset");
 		uniToonCelIntensity = glGetUniformLocation(glProgram, "toonCelIntensity");
 		uniToonCelBands = glGetUniformLocation(glProgram, "toonCelBands");
+		uniToonTime = glGetUniformLocation(glProgram, "toonTime");
+		uniToonMaterials = glGetUniformLocation(glProgram, "toonMaterials");
+		uniToonMaterialIntensity = glGetUniformLocation(glProgram, "toonMaterialIntensity");
+		uniToonDirLight = glGetUniformLocation(glProgram, "toonDirLight");
+		uniToonRimLight = glGetUniformLocation(glProgram, "toonRimLight");
 
 		uniPostSceneColor = glGetUniformLocation(glToonProgram, "sceneColor");
 		uniPostSceneDepth = glGetUniformLocation(glToonProgram, "sceneDepth");
@@ -703,8 +719,12 @@ public class AirronscapeToonPlugin extends Plugin implements DrawCallbacks
 		uniPostContrast = glGetUniformLocation(glToonProgram, "contrast");
 		uniPostStylizedSky = glGetUniformLocation(glToonProgram, "stylizedSky");
 		uniPostCameraPitch = glGetUniformLocation(glToonProgram, "cameraPitch");
+		uniPostCameraYaw = glGetUniformLocation(glToonProgram, "cameraYaw");
+		uniPostToonTime = glGetUniformLocation(glToonProgram, "toonTime");
 		uniPostComicHalftone = glGetUniformLocation(glToonProgram, "comicHalftone");
 		uniPostHalftoneStrength = glGetUniformLocation(glToonProgram, "halftoneStrength");
+		uniPostCartoonClouds = glGetUniformLocation(glToonProgram, "cartoonClouds");
+		uniPostTaperedOutlines = glGetUniformLocation(glToonProgram, "taperedOutlines");
 	}
 
 	private void shutdownProgram()
@@ -1129,10 +1149,17 @@ public class AirronscapeToonPlugin extends Plugin implements DrawCallbacks
 		glUniform1i(uniDrawDistance, drawDistance * Perspective.LOCAL_TILE_SIZE);
 		glUniform1i(uniExpandedMapLoadingChunks, client.getExpandedMapLoading());
 		glUniform1f(uniColorblindIntensity, config.colorBlindIntensity());
+		float elapsedSec = (System.nanoTime() - startTimeNanos) * 1e-9f;
 		glUniform1i(uniToonPreset, config.preset().getId());
 		glUniform1f(uniToonCelIntensity, config.celIntensity() / 100f);
 		glUniform1f(uniToonCelBands, (float) config.celBands());
+		glUniform1f(uniToonTime, elapsedSec);
+		glUniform1i(uniToonMaterials, config.stylizedMaterials() ? 1 : 0);
+		glUniform1f(uniToonMaterialIntensity, config.materialIntensity() / 100f);
+		glUniform1i(uniToonDirLight, config.directionalLighting() ? 1 : 0);
+		glUniform1i(uniToonRimLight, config.cartoonRimLight() ? 1 : 0);
 		lastCameraPitch = (float) Math.max(0.0, Math.min(1.0, cameraPitch / (Math.PI * 0.5)));
+		lastCameraYaw = cameraYaw;
 
 		// Brightness happens to also be stored in the texture provider, so we use that
 		TextureProvider textureProvider = client.getTextureProvider();
@@ -1273,9 +1300,14 @@ public class AirronscapeToonPlugin extends Plugin implements DrawCallbacks
 			glUniform1f(uniPostSaturation, config.saturation() / 100.0f);
 			glUniform1f(uniPostContrast, config.contrast() / 100.0f);
 			glUniform1i(uniPostStylizedSky, config.stylizedSky() ? 1 : 0);
+			float postTimeSec = (System.nanoTime() - startTimeNanos) * 1e-9f;
 			glUniform1f(uniPostCameraPitch, lastCameraPitch);
+			glUniform1f(uniPostCameraYaw, lastCameraYaw);
+			glUniform1f(uniPostToonTime, postTimeSec);
 			glUniform1i(uniPostComicHalftone, config.comicHalftone() ? 1 : 0);
 			glUniform1f(uniPostHalftoneStrength, config.halftoneStrength() / 100.0f);
+			glUniform1i(uniPostCartoonClouds, config.cartoonClouds() ? 1 : 0);
+			glUniform1i(uniPostTaperedOutlines, config.taperedOutlines() ? 1 : 0);
 
 			glBindVertexArray(vaoToonHandle);
 			glDrawArrays(GL_TRIANGLE_FAN, 0, 4);
