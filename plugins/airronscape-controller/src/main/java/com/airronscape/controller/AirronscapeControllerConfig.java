@@ -13,10 +13,10 @@ public interface AirronscapeControllerConfig extends Config
 	@ConfigSection(name = "Controller", description = "Controller slot and status overlay.", position = 0)
 	String controllerSection = "controller";
 
-	@ConfigSection(name = "Sticks", description = "Stick modes, cursor speed, precision, and cursor lock.", position = 1)
+	@ConfigSection(name = "Sticks", description = "Stick modes, Crosshair Aim, cursor speed, precision, and cursor lock.", position = 1)
 	String sticksSection = "sticks";
 
-	@ConfigSection(name = "Button Bindings", description = "Choose the 1:1 action for each controller button.", position = 2, closedByDefault = true)
+	@ConfigSection(name = "Button Bindings", description = "Choose the action for each controller button.", position = 2, closedByDefault = true)
 	String bindingsSection = "bindings";
 
 	@ConfigItem(
@@ -34,7 +34,7 @@ public interface AirronscapeControllerConfig extends Config
 	@ConfigItem(
 		keyName = "showStatusOverlay",
 		name = "Show Status Overlay",
-		description = "Show a small PAD badge while a controller is connected (PAD LOCKED while Cursor Lock is on).",
+		description = "Show a small on-screen PAD badge with the active mode (AIM, FREE, LOCKED, AUTO CLICK ON).",
 		section = controllerSection,
 		position = 1
 	)
@@ -44,11 +44,23 @@ public interface AirronscapeControllerConfig extends Config
 	}
 
 	@ConfigItem(
-		keyName = "leftStickMode",
-		name = "Left Stick Mode",
-		description = "What the left analog stick controls.",
+		keyName = "crosshairAimEnabled",
+		name = "Crosshair Aim (Skyrim Mode)",
+		description = "Snaps the cursor to the exact 3D viewport center so looking at a chest, NPC, or object with the right stick highlights it and pressing A interacts immediately. Press Back/View to toggle Free Cursor for inventory and menus.",
 		section = sticksSection,
 		position = 0
+	)
+	default boolean crosshairAimEnabled()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "leftStickMode",
+		name = "Left Stick Mode",
+		description = "What the left analog stick controls (used in Free Cursor mode or when a right-click menu is open).",
+		section = sticksSection,
+		position = 1
 	)
 	default StickMode leftStickMode()
 	{
@@ -60,7 +72,7 @@ public interface AirronscapeControllerConfig extends Config
 		name = "Right Stick Mode",
 		description = "What the right analog stick controls.",
 		section = sticksSection,
-		position = 1
+		position = 2
 	)
 	default StickMode rightStickMode()
 	{
@@ -73,7 +85,7 @@ public interface AirronscapeControllerConfig extends Config
 		name = "Cursor Speed",
 		description = "Mouse cursor speed in pixels per second at full stick tilt.",
 		section = sticksSection,
-		position = 2
+		position = 3
 	)
 	default int cursorSpeed()
 	{
@@ -87,7 +99,7 @@ public interface AirronscapeControllerConfig extends Config
 		name = "Precision Slow-Down",
 		description = "Cursor speed while holding the Precision Hold button, as a percentage of normal speed.",
 		section = sticksSection,
-		position = 3
+		position = 4
 	)
 	default int precisionMultiplier()
 	{
@@ -99,7 +111,7 @@ public interface AirronscapeControllerConfig extends Config
 		name = "Cursor Lock",
 		description = "Locks the cursor in place so stick movement cannot move it (toggleable with the Toggle Cursor Lock button, default L3).",
 		section = sticksSection,
-		position = 4
+		position = 5
 	)
 	default boolean cursorLockEnabled()
 	{
@@ -112,7 +124,7 @@ public interface AirronscapeControllerConfig extends Config
 		name = "Camera Look Sensitivity",
 		description = "Camera rotation speed for sticks set to Camera Look.",
 		section = sticksSection,
-		position = 5
+		position = 6
 	)
 	default int lookSensitivity()
 	{
@@ -126,7 +138,7 @@ public interface AirronscapeControllerConfig extends Config
 		name = "Stick Deadzone",
 		description = "Analog stick deadzone percentage to prevent drift.",
 		section = sticksSection,
-		position = 6
+		position = 7
 	)
 	default int stickDeadzone()
 	{
@@ -138,7 +150,7 @@ public interface AirronscapeControllerConfig extends Config
 		name = "Invert Camera Y",
 		description = "Invert vertical camera look.",
 		section = sticksSection,
-		position = 7
+		position = 8
 	)
 	default boolean invertCameraY()
 	{
@@ -148,7 +160,7 @@ public interface AirronscapeControllerConfig extends Config
 	@ConfigItem(
 		keyName = "bindA",
 		name = "A Button",
-		description = "1:1 action for A Button.",
+		description = "Action for A Button.",
 		section = bindingsSection,
 		position = 0
 	)
@@ -160,7 +172,7 @@ public interface AirronscapeControllerConfig extends Config
 	@ConfigItem(
 		keyName = "bindB",
 		name = "B Button",
-		description = "1:1 action for B Button.",
+		description = "Action for B Button.",
 		section = bindingsSection,
 		position = 1
 	)
@@ -172,7 +184,7 @@ public interface AirronscapeControllerConfig extends Config
 	@ConfigItem(
 		keyName = "bindX",
 		name = "X Button",
-		description = "1:1 action for X Button. Drop Item needs OSRS setting Shift click to drop items turned on.",
+		description = "Action for X Button. Drop Item needs OSRS setting Shift click to drop items turned on.",
 		section = bindingsSection,
 		position = 2
 	)
@@ -184,19 +196,19 @@ public interface AirronscapeControllerConfig extends Config
 	@ConfigItem(
 		keyName = "bindY",
 		name = "Y Button",
-		description = "1:1 action for Y Button.",
+		description = "Action for Y Button. Repeat Left Click toggles randomized 3.0-3.5s left-clicking while focused.",
 		section = bindingsSection,
 		position = 3
 	)
 	default ControllerAction bindY()
 	{
-		return ControllerAction.KEY_SPACE;
+		return ControllerAction.REPEAT_LEFT_CLICK;
 	}
 
 	@ConfigItem(
 		keyName = "bindLB",
 		name = "LB (Left Bumper)",
-		description = "1:1 action for LB (Left Bumper).",
+		description = "Action for LB (Left Bumper).",
 		section = bindingsSection,
 		position = 4
 	)
@@ -208,7 +220,7 @@ public interface AirronscapeControllerConfig extends Config
 	@ConfigItem(
 		keyName = "bindRB",
 		name = "RB (Right Bumper)",
-		description = "1:1 action for RB (Right Bumper).",
+		description = "Action for RB (Right Bumper).",
 		section = bindingsSection,
 		position = 5
 	)
@@ -220,7 +232,7 @@ public interface AirronscapeControllerConfig extends Config
 	@ConfigItem(
 		keyName = "bindLT",
 		name = "LT (Left Trigger)",
-		description = "1:1 action for LT (Left Trigger).",
+		description = "Action for LT (Left Trigger).",
 		section = bindingsSection,
 		position = 6
 	)
@@ -232,7 +244,7 @@ public interface AirronscapeControllerConfig extends Config
 	@ConfigItem(
 		keyName = "bindRT",
 		name = "RT (Right Trigger)",
-		description = "1:1 action for RT (Right Trigger).",
+		description = "Action for RT (Right Trigger).",
 		section = bindingsSection,
 		position = 7
 	)
@@ -244,7 +256,7 @@ public interface AirronscapeControllerConfig extends Config
 	@ConfigItem(
 		keyName = "bindL3",
 		name = "L3 (Left Stick Click)",
-		description = "1:1 action for L3 (Left Stick Click).",
+		description = "Action for L3 (Left Stick Click).",
 		section = bindingsSection,
 		position = 8
 	)
@@ -256,7 +268,7 @@ public interface AirronscapeControllerConfig extends Config
 	@ConfigItem(
 		keyName = "bindR3",
 		name = "R3 (Right Stick Click)",
-		description = "1:1 action for R3 (Right Stick Click).",
+		description = "Action for R3 (Right Stick Click).",
 		section = bindingsSection,
 		position = 9
 	)
@@ -268,7 +280,7 @@ public interface AirronscapeControllerConfig extends Config
 	@ConfigItem(
 		keyName = "bindStart",
 		name = "Start / Menu",
-		description = "1:1 action for Start / Menu.",
+		description = "Action for Start / Menu.",
 		section = bindingsSection,
 		position = 10
 	)
@@ -280,19 +292,19 @@ public interface AirronscapeControllerConfig extends Config
 	@ConfigItem(
 		keyName = "bindBack",
 		name = "Back / View",
-		description = "1:1 action for Back / View.",
+		description = "Action for Back / View. Default toggles between Skyrim Crosshair Aim and Free Cursor.",
 		section = bindingsSection,
 		position = 11
 	)
 	default ControllerAction bindBack()
 	{
-		return ControllerAction.KEY_F1;
+		return ControllerAction.TOGGLE_CROSSHAIR_AIM;
 	}
 
 	@ConfigItem(
 		keyName = "bindDpadUp",
 		name = "D-Pad Up",
-		description = "1:1 action for D-Pad Up.",
+		description = "Action for D-Pad Up.",
 		section = bindingsSection,
 		position = 12
 	)
@@ -304,7 +316,7 @@ public interface AirronscapeControllerConfig extends Config
 	@ConfigItem(
 		keyName = "bindDpadRight",
 		name = "D-Pad Right",
-		description = "1:1 action for D-Pad Right.",
+		description = "Action for D-Pad Right.",
 		section = bindingsSection,
 		position = 13
 	)
@@ -316,7 +328,7 @@ public interface AirronscapeControllerConfig extends Config
 	@ConfigItem(
 		keyName = "bindDpadDown",
 		name = "D-Pad Down",
-		description = "1:1 action for D-Pad Down.",
+		description = "Action for D-Pad Down.",
 		section = bindingsSection,
 		position = 14
 	)
@@ -328,7 +340,7 @@ public interface AirronscapeControllerConfig extends Config
 	@ConfigItem(
 		keyName = "bindDpadLeft",
 		name = "D-Pad Left",
-		description = "1:1 action for D-Pad Left.",
+		description = "Action for D-Pad Left.",
 		section = bindingsSection,
 		position = 15
 	)
@@ -336,5 +348,4 @@ public interface AirronscapeControllerConfig extends Config
 	{
 		return ControllerAction.KEY_F4;
 	}
-
 }

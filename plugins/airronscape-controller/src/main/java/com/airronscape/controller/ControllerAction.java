@@ -10,7 +10,9 @@ public enum ControllerAction
 	RIGHT_CLICK("Right Click", Kind.MOUSE, InputEvent.BUTTON3_DOWN_MASK),
 	MIDDLE_CLICK("Middle Click", Kind.MOUSE, InputEvent.BUTTON2_DOWN_MASK),
 	PRECISION_HOLD("Precision Hold (Slow Cursor)", Kind.PRECISION, 0),
+	TOGGLE_CROSSHAIR_AIM("Toggle Crosshair Aim (Skyrim Mode)", Kind.CROSSHAIR_AIM, 0),
 	TOGGLE_CURSOR_LOCK("Toggle Cursor Lock", Kind.CURSOR_LOCK, 0),
+	REPEAT_LEFT_CLICK("Repeat Left Click (3.0-3.5s)", Kind.REPEAT_CLICK, 0),
 	SCROLL_UP("Scroll Up (Zoom In)", Kind.SCROLL, -1),
 	SCROLL_DOWN("Scroll Down (Zoom Out)", Kind.SCROLL, 1),
 	KEY_ESC("Esc Key", Kind.KEY, KeyEvent.VK_ESCAPE),
@@ -38,8 +40,10 @@ public enum ControllerAction
 		KEY,
 		SCROLL,
 		PRECISION,
+		CROSSHAIR_AIM,
 		CURSOR_LOCK,
-		DROP
+		DROP,
+		REPEAT_CLICK
 	}
 
 	private final String label;

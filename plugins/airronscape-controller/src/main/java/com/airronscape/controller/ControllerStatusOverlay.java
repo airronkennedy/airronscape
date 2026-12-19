@@ -14,11 +14,17 @@ import net.runelite.client.ui.overlay.OverlayPosition;
 
 public class ControllerStatusOverlay extends Overlay
 {
-	private static final Color BG_COLOR = new Color(18, 22, 28, 190);
-	private static final Color BORDER_COLOR = new Color(96, 195, 255, 210);
+	private static final Color BG_COLOR = new Color(18, 22, 28, 195);
+	private static final Color AIM_BORDER_COLOR = new Color(255, 214, 102, 220);
+	private static final Color FREE_BORDER_COLOR = new Color(96, 195, 255, 210);
 	private static final Color LOCK_BORDER_COLOR = new Color(255, 184, 77, 220);
-	private static final Color DOT_COLOR = new Color(80, 220, 140);
+	private static final Color REPEAT_BORDER_COLOR = new Color(255, 112, 82, 235);
+
+	private static final Color AIM_DOT_COLOR = new Color(255, 214, 102);
+	private static final Color FREE_DOT_COLOR = new Color(80, 220, 140);
 	private static final Color LOCK_DOT_COLOR = new Color(255, 184, 77);
+	private static final Color REPEAT_DOT_COLOR = new Color(255, 112, 82);
+
 	private static final Color TEXT_COLOR = new Color(238, 244, 250);
 	private static final Font BADGE_FONT = new Font("SansSerif", Font.BOLD, 11);
 
@@ -43,7 +49,50 @@ public class ControllerStatusOverlay extends Overlay
 		}
 
 		boolean locked = manager.isCursorLocked();
-		String label = locked ? "PAD LOCKED" : "PAD";
+		boolean aim = manager.isCrosshairAim();
+		boolean repeating = manager.isRepeatClickActive();
+
+		StringBuilder sb = new StringBuilder();
+		if (locked)
+		{
+			sb.append("PAD | LOCKED");
+		}
+		else if (aim)
+		{
+			sb.append("PAD | AIM");
+		}
+		else
+		{
+			sb.append("PAD | FREE");
+		}
+		if (repeating)
+		{
+			sb.append(" | AUTO CLICK ON");
+		}
+		String label = sb.toString();
+
+		Color borderColor;
+		Color dotColor;
+		if (repeating)
+		{
+			borderColor = REPEAT_BORDER_COLOR;
+			dotColor = REPEAT_DOT_COLOR;
+		}
+		else if (locked)
+		{
+			borderColor = LOCK_BORDER_COLOR;
+			dotColor = LOCK_DOT_COLOR;
+		}
+		else if (aim)
+		{
+			borderColor = AIM_BORDER_COLOR;
+			dotColor = AIM_DOT_COLOR;
+		}
+		else
+		{
+			borderColor = FREE_BORDER_COLOR;
+			dotColor = FREE_DOT_COLOR;
+		}
 
 		graphics.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 		graphics.setFont(BADGE_FONT);
@@ -59,12 +108,12 @@ public class ControllerStatusOverlay extends Overlay
 		graphics.setColor(BG_COLOR);
 		graphics.fillRoundRect(0, 0, width, height, 8, 8);
 
-		graphics.setColor(locked ? LOCK_BORDER_COLOR : BORDER_COLOR);
+		graphics.setColor(borderColor);
 		graphics.setStroke(new BasicStroke(1f));
 		graphics.drawRoundRect(0, 0, width - 1, height - 1, 8, 8);
 
 		int dotY = (height - dotSize) / 2;
-		graphics.setColor(locked ? LOCK_DOT_COLOR : DOT_COLOR);
+		graphics.setColor(dotColor);
 		graphics.fillOval(padX, dotY, dotSize, dotSize);
 
 		graphics.setColor(TEXT_COLOR);

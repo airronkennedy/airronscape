@@ -6,10 +6,13 @@ import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 import net.runelite.api.Client;
 import net.runelite.api.GameState;
+import net.runelite.api.MenuAction;
+import net.runelite.api.MenuEntry;
 import net.runelite.api.NPC;
 import net.runelite.api.NPCComposition;
 import net.runelite.api.Perspective;
 import net.runelite.api.Player;
+import net.runelite.api.Point;
 import net.runelite.api.Renderable;
 import net.runelite.api.WorldEntity;
 import net.runelite.api.WorldView;
@@ -26,12 +29,13 @@ import net.runelite.client.plugins.Plugin;
 import net.runelite.client.plugins.PluginDescriptor;
 import net.runelite.client.ui.overlay.OverlayManager;
 import net.runelite.client.util.HotkeyListener;
+import net.runelite.client.util.Text;
 
 @Slf4j
 @PluginDescriptor(
 	name = "Airronscape First Person",
-	description = "True eye-level first-person perspective camera with animated first-person arms, equipped gear viewmodel, Sailing boat support, 1:1 XInput controller support, and instant F8 toggle.",
-	tags = {"airronscape", "first", "person", "camera", "pov", "arms", "controller", "gamepad"}
+	description = "True eye-level first-person perspective camera with Skyrim-style center crosshair and target prompt, animated first-person arms, Sailing boat support, and instant F8 toggle.",
+	tags = {"airronscape", "first", "person", "camera", "pov", "arms", "crosshair", "controller", "gamepad"}
 )
 public class FirstPersonPlugin extends Plugin
 {
@@ -41,6 +45,27 @@ public class FirstPersonPlugin extends Plugin
 	private static final int DEFAULT_FREE_CAMERA_SPEED = 12;
 	private static final int HORIZON_PITCH_14 = 220;
 	private static final int STEEP_PITCH_THRESHOLD_14 = 900;
+	private static final double CROSSHAIR_PROXIMITY_PX = 28.0;
+
+	public static final class CrosshairState
+	{
+		static final CrosshairState EMPTY = new CrosshairState(false, false, false, "", "");
+
+		final boolean hasTarget;
+		final boolean cursorNearCenter;
+		final boolean menuOpen;
+		final String option;
+		final String target;
+
+		CrosshairState(boolean hasTarget, boolean cursorNearCenter, boolean menuOpen, String option, String target)
+		{
+			this.hasTarget = hasTarget;
+			this.cursorNearCenter = cursorNearCenter;
+			this.menuOpen = menuOpen;
+			this.option = option;
+			this.target = target;
+		}
+	}
 
 	@Inject
 	private Client client;
@@ -66,6 +91,9 @@ public class FirstPersonPlugin extends Plugin
 	@Inject
 	private FirstPersonHandsOverlay handsOverlay;
 
+	@Inject
+	private FirstPersonCrosshairOverlay crosshairOverlay;
+
 	private ControllerManager controllerManager;
 
 	@Getter
@@ -76,6 +104,9 @@ public class FirstPersonPlugin extends Plugin
 
 	@Getter
 	private volatile double playerStrafeSpeed;
+
+	@Getter
+	private volatile CrosshairState crosshairState = CrosshairState.EMPTY;
 
 	private boolean hasPrevPlayerPos;
 	private double prevPlayerX;
@@ -110,6 +141,7 @@ public class FirstPersonPlugin extends Plugin
 		keyManager.registerKeyListener(toggleListener);
 		hooks.registerRenderableDrawListener(drawListener);
 		overlayManager.add(handsOverlay);
+		overlayManager.add(crosshairOverlay);
 		overlayManager.add(overlay);
 
 		if (config.startEnabled())
@@ -128,10 +160,12 @@ public class FirstPersonPlugin extends Plugin
 		keyManager.unregisterKeyListener(toggleListener);
 		hooks.unregisterRenderableDrawListener(drawListener);
 		overlayManager.remove(handsOverlay);
+		overlayManager.remove(crosshairOverlay);
 		overlayManager.remove(overlay);
 		hasPrevPlayerPos = false;
 		playerMoveSpeed = 0.0;
 		playerStrafeSpeed = 0.0;
+		crosshairState = CrosshairState.EMPTY;
 		deactivate();
 	}
 
@@ -164,12 +198,14 @@ public class FirstPersonPlugin extends Plugin
 			}
 			applyFreeCameraState(true);
 			updateFirstPersonCamera(false);
+			updateCrosshairState();
 		});
 	}
 
 	private void deactivate()
 	{
 		active = false;
+		crosshairState = CrosshairState.EMPTY;
 		clientThread.invokeLater(this::restoreThirdPersonCamera);
 	}
 
@@ -217,6 +253,10 @@ public class FirstPersonPlugin extends Plugin
 			hasPrevPlayerPos = false;
 			applyFreeCameraState(false);
 		}
+		else if (event.getGameState() != GameState.LOGGED_IN)
+		{
+			crosshairState = CrosshairState.EMPTY;
+		}
 	}
 
 	@Subscribe
@@ -233,6 +273,7 @@ public class FirstPersonPlugin extends Plugin
 		}
 
 		updateFirstPersonCamera(true);
+		updateCrosshairState();
 	}
 
 	@Subscribe
@@ -249,6 +290,62 @@ public class FirstPersonPlugin extends Plugin
 		}
 
 		updateFirstPersonCamera(false);
+		updateCrosshairState();
+	}
+
+	private void updateCrosshairState()
+	{
+		int vw = client.getViewportWidth();
+		int vh = client.getViewportHeight();
+		if (vw <= 0 || vh <= 0)
+		{
+			crosshairState = CrosshairState.EMPTY;
+			return;
+		}
+
+		int cx = client.getViewportXOffset() + vw / 2;
+		int cy = client.getViewportYOffset() + vh / 2;
+		Point mousePos = client.getMouseCanvasPosition();
+		boolean nearCenter = mousePos != null
+			&& Math.hypot(mousePos.getX() - cx, mousePos.getY() - cy) <= CROSSHAIR_PROXIMITY_PX;
+		boolean menuOpen = client.isMenuOpen();
+
+		if (!nearCenter || menuOpen)
+		{
+			crosshairState = new CrosshairState(false, nearCenter, menuOpen, "", "");
+			return;
+		}
+
+		MenuEntry[] entries = client.getMenuEntries();
+		if (entries == null || entries.length == 0)
+		{
+			crosshairState = new CrosshairState(false, true, false, "", "");
+			return;
+		}
+
+		MenuEntry top = entries[entries.length - 1];
+		if (top == null)
+		{
+			crosshairState = new CrosshairState(false, true, false, "", "");
+			return;
+		}
+
+		MenuAction type = top.getType();
+		if (type == MenuAction.CANCEL || type == MenuAction.WALK)
+		{
+			crosshairState = new CrosshairState(false, true, false, "", "");
+			return;
+		}
+
+		String option = top.getOption() != null ? Text.removeTags(top.getOption()).trim() : "";
+		String target = top.getTarget() != null ? Text.removeTags(top.getTarget()).trim() : "";
+		if (option.isEmpty() || "Walk here".equalsIgnoreCase(option) || "Cancel".equalsIgnoreCase(option))
+		{
+			crosshairState = new CrosshairState(false, true, false, "", "");
+			return;
+		}
+
+		crosshairState = new CrosshairState(true, true, false, option, target);
 	}
 
 	private void alignCameraBehindPlayer()

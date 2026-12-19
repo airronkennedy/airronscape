@@ -12,8 +12,8 @@ import net.runelite.client.ui.overlay.OverlayManager;
 
 @PluginDescriptor(
 	name = "Airronscape Controller",
-	description = "Customizable, strictly 1:1 Windows XInput controller support for any RuneLite camera mode, with precision cursor and cursor lock for High Alchemy.",
-	tags = {"airronscape", "controller", "gamepad", "xinput", "cursor", "high alch"}
+	description = "Customizable Windows XInput controller support with Skyrim-style Crosshair Aim, Free Cursor toggle, precision cursor, cursor lock, and repeat left-click.",
+	tags = {"airronscape", "controller", "gamepad", "xinput", "cursor", "crosshair", "high alch"}
 )
 public class AirronscapeControllerPlugin extends Plugin
 {
@@ -58,9 +58,17 @@ public class AirronscapeControllerPlugin extends Plugin
 	@Subscribe
 	public void onConfigChanged(ConfigChanged event)
 	{
-		if ("airronscapeController".equals(event.getGroup()) && "cursorLockEnabled".equals(event.getKey()))
+		if (!"airronscapeController".equals(event.getGroup()))
+		{
+			return;
+		}
+		if ("cursorLockEnabled".equals(event.getKey()))
 		{
 			manager.setCursorLocked(config.cursorLockEnabled());
+		}
+		else if ("crosshairAimEnabled".equals(event.getKey()))
+		{
+			manager.setCrosshairAim(config.crosshairAimEnabled());
 		}
 	}
 }

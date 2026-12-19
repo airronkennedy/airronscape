@@ -20,30 +20,38 @@ public interface FirstPersonConfig extends Config
 	String controlsSection = "controls";
 
 	@ConfigSection(
+		name = "Crosshair & Targeting",
+		description = "Skyrim-style center crosshair and hovered object prompt.",
+		position = 1
+	)
+	String crosshairSection = "crosshair";
+
+	@ConfigSection(
 		name = "Camera Position",
 		description = "Eye height, forward offset, and look behavior.",
-		position = 1
+		position = 2
 	)
 	String cameraSection = "camera";
 
 	@ConfigSection(
 		name = "First-Person Arms",
 		description = "Animated first-person arms and equipped weapon/shield viewmodel.",
-		position = 2
+		position = 3
 	)
 	String armsSection = "arms";
 
 	@ConfigSection(
 		name = "Controller / Gamepad",
-		description = "1:1 Windows XInput controller support.",
-		position = 3
+		description = "Legacy built-in controller support (use standalone Airronscape Controller instead).",
+		position = 4,
+		closedByDefault = true
 	)
 	String controllerSection = "controller";
 
 	@ConfigSection(
 		name = "Visibility",
 		description = "Hide your own model or followers so they do not block the view.",
-		position = 4
+		position = 5
 	)
 	String visibilitySection = "visibility";
 
@@ -79,6 +87,30 @@ public interface FirstPersonConfig extends Config
 		position = 2
 	)
 	default boolean showStatusBadge()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "showCrosshair",
+		name = "Show Center Crosshair",
+		description = "Show a crisp Skyrim-style crosshair at the exact center of the 3D viewport while in First Person.",
+		section = crosshairSection,
+		position = 0
+	)
+	default boolean showCrosshair()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "showTargetPrompt",
+		name = "Show Target Prompt",
+		description = "Display the top interactable action (such as Open Chest or Talk-to Banker) directly below the crosshair.",
+		section = crosshairSection,
+		position = 1
+	)
+	default boolean showTargetPrompt()
 	{
 		return true;
 	}

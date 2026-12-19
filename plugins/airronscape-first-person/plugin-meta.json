@@ -1,6 +1,6 @@
 {
   "id": "airronscape-first-person",
   "name": "Airronscape First Person",
-  "description": "True eye-level first-person perspective camera with animated first-person arms and equipped gear viewmodel, unlocked horizon pitch, Sailing boat support, 1:1 Windows XInput controller support, and instant F8 toggle.",
-  "version": "1.1.1"
+  "description": "True eye-level first-person perspective camera with Skyrim-style center crosshair and target prompt, animated first-person arms, unlocked horizon pitch, Sailing boat support, and instant F8 toggle.",
+  "version": "1.2.0"
 }

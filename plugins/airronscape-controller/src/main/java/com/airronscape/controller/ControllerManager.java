@@ -4,6 +4,7 @@ import com.sun.jna.Native;
 import com.sun.jna.Structure;
 import com.sun.jna.win32.StdCallLibrary;
 import java.awt.Canvas;
+import java.awt.Dimension;
 import java.awt.MouseInfo;
 import java.awt.Point;
 import java.awt.PointerInfo;
@@ -13,6 +14,7 @@ import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.ThreadLocalRandom;
 import javax.inject.Inject;
 import javax.inject.Singleton;
 import javax.swing.SwingUtilities;
@@ -22,8 +24,8 @@ import net.runelite.api.Client;
 import net.runelite.api.GameState;
 
 /**
- * Polls a Windows XInput controller and translates its state into strictly 1:1
- * manual input: one press/release per button press, no repeats, no macros.
+ * Polls a Windows XInput controller and translates its state into manual input,
+ * Skyrim-style viewport-center Crosshair Aim, and optional repeat left-clicking.
  * Input is only sent while the RuneLite window has OS focus.
  */
 @Slf4j
@@ -35,6 +37,9 @@ public class ControllerManager
 	private static final int MAX_PITCH_14 = 4096;
 	private static final int TRIGGER_THRESHOLD = 30;
 	private static final int BUTTON_COUNT = 16;
+
+	private static final long REPEAT_MIN_MS = 3000L;
+	private static final long REPEAT_MAX_MS = 3500L;
 
 	// Button order: A, B, X, Y, LB, RB, LT, RT, L3, R3, Start, Back, DUp, DRight, DDown, DLeft
 	private static final int BTN_DPAD_UP = 0x0001;
@@ -95,16 +100,29 @@ public class ControllerManager
 	@Getter
 	private volatile boolean cursorLocked;
 
+	@Getter
+	private volatile boolean crosshairAim;
+
+	@Getter
+	private volatile boolean repeatClickActive;
+
 	private final boolean[] prevDown = new boolean[BUTTON_COUNT];
 	// Held controller buttons currently driving each mouse mask / key code.
 	private final Map<Integer, Integer> heldMouse = new HashMap<>();
 	private final Map<Integer, Integer> heldKeys = new HashMap<>();
+
 	// Drop Item: a pending Shift + Left Click sequence, advanced one step per poll so the
 	// game sees Shift held before the click and the click finished before Shift is released.
 	private static final int DROP_IDLE = 0;
 	private static final int DROP_SHIFT_DOWN = 1;
 	private static final int DROP_CLICK_DOWN = 2;
 	private int dropStage = DROP_IDLE;
+
+	// Repeat Left Click: non-blocking 2-step click driven by poll timestamps.
+	private static final int REPEAT_IDLE = 0;
+	private static final int REPEAT_CLICK_DOWN = 1;
+	private int repeatClickStage = REPEAT_IDLE;
+	private long nextRepeatClickNanos = 0L;
 
 	private double yawRemainder;
 	private double pitchRemainder;
@@ -126,6 +144,9 @@ public class ControllerManager
 		}
 		initialized = true;
 		cursorLocked = config.cursorLockEnabled();
+		crosshairAim = config.crosshairAimEnabled();
+		repeatClickActive = false;
+		repeatClickStage = REPEAT_IDLE;
 
 		String os = System.getProperty("os.name", "").toLowerCase();
 		if (!os.contains("win"))
@@ -178,6 +199,11 @@ public class ControllerManager
 		cursorLocked = locked;
 	}
 
+	public void setCrosshairAim(boolean enabled)
+	{
+		crosshairAim = enabled;
+	}
+
 	public void poll()
 	{
 		if (!available)
@@ -203,14 +229,15 @@ public class ControllerManager
 
 		if (!isWindowFocused())
 		{
-			// Never send input while unfocused; treat current buttons as already seen so
-			// a button held across focus gain does not fire.
+			// Never send input while unfocused; disarm repeat click and treat current buttons
+			// as already seen so a button held across focus gain does not fire.
 			releaseAllInputs();
 			System.arraycopy(down, 0, prevDown, 0, BUTTON_COUNT);
 			return;
 		}
 
 		advanceDrop();
+		advanceRepeatClick(now);
 
 		ControllerAction[] bindings = readBindings();
 		boolean precision = false;
@@ -228,7 +255,7 @@ public class ControllerManager
 
 			if (isDown && !wasDown)
 			{
-				pressAction(action);
+				pressAction(action, now);
 			}
 			else if (!isDown && wasDown)
 			{
@@ -241,43 +268,55 @@ public class ControllerManager
 		double[] left = applyRadialDeadzone(state.Gamepad.sThumbLX / 32767.0, state.Gamepad.sThumbLY / 32767.0, deadzone);
 		double[] right = applyRadialDeadzone(state.Gamepad.sThumbRX / 32767.0, state.Gamepad.sThumbRY / 32767.0, deadzone);
 
-		// Cursor: sticks in Mouse Cursor mode. While locked, stick movement is ignored
-		// entirely so the cursor stays parked (e.g. on High Alchemy) while buttons are tapped.
-		double cx = 0.0;
-		double cy = 0.0;
-		if (config.leftStickMode() == StickMode.MOUSE_CURSOR)
-		{
-			cx += left[0];
-			cy += -left[1];
-		}
-		if (config.rightStickMode() == StickMode.MOUSE_CURSOR)
-		{
-			cx += right[0];
-			cy += -right[1];
-		}
-		if (cursorLocked)
+		boolean loggedIn = client.getGameState() == GameState.LOGGED_IN;
+		boolean snapCrosshair = crosshairAim && !cursorLocked && loggedIn && !client.isMenuOpen();
+
+		if (snapCrosshair)
 		{
 			cursorAccumX = 0.0;
 			cursorAccumY = 0.0;
+			snapCursorToViewportCenter();
 		}
-		else if (cx != 0.0 || cy != 0.0)
+		else
 		{
-			double mag = Math.hypot(cx, cy);
-			if (mag > 1.0)
+			// Cursor: sticks in Mouse Cursor mode. While locked, stick movement is ignored
+			// entirely so the cursor stays parked (e.g. on High Alchemy) while buttons are tapped.
+			double cx = 0.0;
+			double cy = 0.0;
+			if (config.leftStickMode() == StickMode.MOUSE_CURSOR)
 			{
-				cx /= mag;
-				cy /= mag;
+				cx += left[0];
+				cy += -left[1];
 			}
-			double speed = config.cursorSpeed();
-			if (precision)
+			if (config.rightStickMode() == StickMode.MOUSE_CURSOR)
 			{
-				speed *= config.precisionMultiplier() / 100.0;
+				cx += right[0];
+				cy += -right[1];
 			}
-			moveCursor(cx, cy, speed, dt);
+			if (cursorLocked)
+			{
+				cursorAccumX = 0.0;
+				cursorAccumY = 0.0;
+			}
+			else if (cx != 0.0 || cy != 0.0)
+			{
+				double mag = Math.hypot(cx, cy);
+				if (mag > 1.0)
+				{
+					cx /= mag;
+					cy /= mag;
+				}
+				double speed = config.cursorSpeed();
+				if (precision)
+				{
+					speed *= config.precisionMultiplier() / 100.0;
+				}
+				moveCursor(cx, cy, speed, dt);
+			}
 		}
 
 		// Camera look: sticks in Camera Look mode.
-		if (client.getGameState() == GameState.LOGGED_IN)
+		if (loggedIn)
 		{
 			double lx = 0.0;
 			double ly = 0.0;
@@ -331,35 +370,30 @@ public class ControllerManager
 		};
 	}
 
-	private void pressAction(ControllerAction action)
+	private void pressAction(ControllerAction action, long nowNanos)
 	{
 		switch (action.getKind())
 		{
 			case MOUSE:
 			{
-				int mask = action.getCode();
-				int count = heldMouse.getOrDefault(mask, 0);
-				if (count == 0)
-				{
-					robot.mousePress(mask);
-				}
-				heldMouse.put(mask, count + 1);
+				pressMouseRef(action.getCode());
 				break;
 			}
 			case KEY:
 			{
-				int code = action.getCode();
-				int count = heldKeys.getOrDefault(code, 0);
-				if (count == 0)
-				{
-					robot.keyPress(code);
-				}
-				heldKeys.put(code, count + 1);
+				pressKeyRef(action.getCode());
 				break;
 			}
 			case SCROLL:
 				// One scroll step per button press; holding never repeats.
 				robot.mouseWheel(action.getCode());
+				break;
+			case CROSSHAIR_AIM:
+				crosshairAim = !crosshairAim;
+				if (crosshairAim)
+				{
+					cursorLocked = false;
+				}
 				break;
 			case CURSOR_LOCK:
 				cursorLocked = !cursorLocked;
@@ -372,6 +406,16 @@ public class ControllerManager
 					startDrop();
 				}
 				break;
+			case REPEAT_CLICK:
+				if (repeatClickActive)
+				{
+					stopRepeatClick();
+				}
+				else
+				{
+					startRepeatClick(nowNanos);
+				}
+				break;
 			default:
 				break;
 		}
@@ -382,55 +426,113 @@ public class ControllerManager
 		switch (action.getKind())
 		{
 			case MOUSE:
-			{
-				int mask = action.getCode();
-				int count = heldMouse.getOrDefault(mask, 0);
-				if (count <= 1)
-				{
-					if (count == 1)
-					{
-						robot.mouseRelease(mask);
-					}
-					heldMouse.remove(mask);
-				}
-				else
-				{
-					heldMouse.put(mask, count - 1);
-				}
+				releaseMouseRef(action.getCode());
 				break;
-			}
 			case KEY:
-			{
-				int code = action.getCode();
-				int count = heldKeys.getOrDefault(code, 0);
-				if (count <= 1)
-				{
-					if (count == 1)
-					{
-						robot.keyRelease(code);
-					}
-					heldKeys.remove(code);
-				}
-				else
-				{
-					heldKeys.put(code, count - 1);
-				}
+				releaseKeyRef(action.getCode());
 				break;
-			}
 			default:
 				break;
 		}
 	}
 
+	private void pressMouseRef(int mask)
+	{
+		int count = heldMouse.getOrDefault(mask, 0);
+		if (count == 0 && robot != null)
+		{
+			robot.mousePress(mask);
+		}
+		heldMouse.put(mask, count + 1);
+	}
+
+	private void releaseMouseRef(int mask)
+	{
+		int count = heldMouse.getOrDefault(mask, 0);
+		if (count <= 1)
+		{
+			if (count == 1 && robot != null)
+			{
+				robot.mouseRelease(mask);
+			}
+			heldMouse.remove(mask);
+		}
+		else
+		{
+			heldMouse.put(mask, count - 1);
+		}
+	}
+
+	private void pressKeyRef(int code)
+	{
+		int count = heldKeys.getOrDefault(code, 0);
+		if (count == 0 && robot != null)
+		{
+			robot.keyPress(code);
+		}
+		heldKeys.put(code, count + 1);
+	}
+
+	private void releaseKeyRef(int code)
+	{
+		int count = heldKeys.getOrDefault(code, 0);
+		if (count <= 1)
+		{
+			if (count == 1 && robot != null)
+			{
+				robot.keyRelease(code);
+			}
+			heldKeys.remove(code);
+		}
+		else
+		{
+			heldKeys.put(code, count - 1);
+		}
+	}
+
+	private void startRepeatClick(long nowNanos)
+	{
+		repeatClickActive = true;
+		repeatClickStage = REPEAT_IDLE;
+		nextRepeatClickNanos = nowNanos;
+	}
+
+	private void advanceRepeatClick(long nowNanos)
+	{
+		if (!repeatClickActive || robot == null)
+		{
+			return;
+		}
+		int mask = InputEvent.BUTTON1_DOWN_MASK;
+		if (repeatClickStage == REPEAT_CLICK_DOWN)
+		{
+			releaseMouseRef(mask);
+			long delayMs = ThreadLocalRandom.current().nextLong(REPEAT_MIN_MS, REPEAT_MAX_MS + 1L);
+			nextRepeatClickNanos = nowNanos + delayMs * 1_000_000L;
+			repeatClickStage = REPEAT_IDLE;
+			return;
+		}
+		if (nowNanos >= nextRepeatClickNanos)
+		{
+			pressMouseRef(mask);
+			repeatClickStage = REPEAT_CLICK_DOWN;
+		}
+	}
+
+	private void stopRepeatClick()
+	{
+		if (repeatClickStage == REPEAT_CLICK_DOWN)
+		{
+			releaseMouseRef(InputEvent.BUTTON1_DOWN_MASK);
+		}
+		repeatClickStage = REPEAT_IDLE;
+		repeatClickActive = false;
+		nextRepeatClickNanos = 0L;
+	}
+
 	private void startDrop()
 	{
-		int shift = KeyEvent.VK_SHIFT;
-		int held = heldKeys.getOrDefault(shift, 0);
-		if (held == 0)
-		{
-			robot.keyPress(shift);
-		}
-		heldKeys.put(shift, held + 1);
+		pressKeyRef(KeyEvent.VK_SHIFT);
 		dropStage = DROP_SHIFT_DOWN;
 	}
 
@@ -447,43 +549,13 @@ public class ControllerManager
 		int mask = InputEvent.BUTTON1_DOWN_MASK;
 		if (dropStage == DROP_SHIFT_DOWN)
 		{
-			int held = heldMouse.getOrDefault(mask, 0);
-			if (held == 0)
-			{
-				robot.mousePress(mask);
-			}
-			heldMouse.put(mask, held + 1);
+			pressMouseRef(mask);
 			dropStage = DROP_CLICK_DOWN;
 			return;
 		}
 		// DROP_CLICK_DOWN: finish the click, then release Shift.
-		int held = heldMouse.getOrDefault(mask, 0);
-		if (held <= 1)
-		{
-			if (held == 1)
-			{
-				robot.mouseRelease(mask);
-			}
-			heldMouse.remove(mask);
-		}
-		else
-		{
-			heldMouse.put(mask, held - 1);
-		}
-		int shift = KeyEvent.VK_SHIFT;
-		int shiftHeld = heldKeys.getOrDefault(shift, 0);
-		if (shiftHeld <= 1)
-		{
-			if (shiftHeld == 1)
-			{
-				robot.keyRelease(shift);
-			}
-			heldKeys.remove(shift);
-		}
-		else
-		{
-			heldKeys.put(shift, shiftHeld - 1);
-		}
+		releaseMouseRef(mask);
+		releaseKeyRef(KeyEvent.VK_SHIFT);
 		dropStage = DROP_IDLE;
 	}
 
@@ -493,43 +565,17 @@ public class ControllerManager
 		{
 			return;
 		}
-		// Release only what the drop itself pressed; other buttons keep their holds via refcounts.
-		int shift = KeyEvent.VK_SHIFT;
-		int shiftHeld = heldKeys.getOrDefault(shift, 0);
-		if (shiftHeld <= 1)
-		{
-			if (shiftHeld == 1 && robot != null)
-			{
-				robot.keyRelease(shift);
-			}
-			heldKeys.remove(shift);
-		}
-		else
-		{
-			heldKeys.put(shift, shiftHeld - 1);
-		}
+		releaseKeyRef(KeyEvent.VK_SHIFT);
 		if (dropStage == DROP_CLICK_DOWN)
 		{
-			int mask = InputEvent.BUTTON1_DOWN_MASK;
-			int held = heldMouse.getOrDefault(mask, 0);
-			if (held <= 1)
-			{
-				if (held == 1 && robot != null)
-				{
-					robot.mouseRelease(mask);
-				}
-				heldMouse.remove(mask);
-			}
-			else
-			{
-				heldMouse.put(mask, held - 1);
-			}
+			releaseMouseRef(InputEvent.BUTTON1_DOWN_MASK);
 		}
 		dropStage = DROP_IDLE;
 	}
 
 	private void releaseAllInputs()
 	{
+		stopRepeatClick();
 		cancelDrop();
 
 		if (robot != null)
@@ -611,10 +657,72 @@ public class ControllerManager
 		return window != null && window.isFocused();
 	}
 
+	private Point getViewportCenterOnScreen(Canvas canvas)
+	{
+		int vw = client.getViewportWidth();
+		int vh = client.getViewportHeight();
+		if (vw <= 0 || vh <= 0)
+		{
+			return null;
+		}
+
+		Point origin;
+		try
+		{
+			origin = canvas.getLocationOnScreen();
+		}
+		catch (Throwable ignored)
+		{
+			return null;
+		}
+
+		double canvasX = client.getViewportXOffset() + vw / 2.0;
+		double canvasY = client.getViewportYOffset() + vh / 2.0;
+
+		if (client.isStretchedEnabled())
+		{
+			Dimension stretched = client.getStretchedDimensions();
+			Dimension real = client.getRealDimensions();
+			if (stretched != null && real != null && real.width > 0 && real.height > 0)
+			{
+				canvasX *= stretched.width / (double) real.width;
+				canvasY *= stretched.height / (double) real.height;
+			}
+		}
+
+		int targetX = origin.x + (int) Math.round(canvasX);
+		int targetY = origin.y + (int) Math.round(canvasY);
+		return new Point(targetX, targetY);
+	}
+
+	private void snapCursorToViewportCenter()
+	{
+		Canvas canvas = client.getCanvas();
+		if (canvas == null || !canvas.isShowing() || robot == null)
+		{
+			return;
+		}
+		Point center = getViewportCenterOnScreen(canvas);
+		if (center == null)
+		{
+			return;
+		}
+		PointerInfo pointerInfo = MouseInfo.getPointerInfo();
+		if (pointerInfo != null)
+		{
+			Point cur = pointerInfo.getLocation();
+			if (cur.x == center.x && cur.y == center.y)
+			{
+				return;
+			}
+		}
+		robot.mouseMove(center.x, center.y);
+	}
+
 	private void moveCursor(double normX, double normY, double speed, double dt)
 	{
 		Canvas canvas = client.getCanvas();
-		if (canvas == null || !canvas.isShowing())
+		if (canvas == null || !canvas.isShowing() || robot == null)
 		{
 			return;
 		}
@@ -634,10 +742,24 @@ public class ControllerManager
 			return;
 		}
 
-		// If the cursor is outside the RuneLite canvas, do not pull it in.
+		int minX = origin.x + 2;
+		int minY = origin.y + 2;
+		int maxX = origin.x + Math.max(4, canvas.getWidth() - 3);
+		int maxY = origin.y + Math.max(4, canvas.getHeight() - 3);
+
+		// If the cursor started outside the focused RuneLite canvas, bring it to viewport center
+		// so the stick responds immediately instead of appearing stuck.
 		if (mouseLoc.x < origin.x || mouseLoc.x > origin.x + canvas.getWidth()
 			|| mouseLoc.y < origin.y || mouseLoc.y > origin.y + canvas.getHeight())
 		{
+			Point center = getViewportCenterOnScreen(canvas);
+			if (center != null)
+			{
+				robot.mouseMove(
+					Math.max(minX, Math.min(maxX, center.x)),
+					Math.max(minY, Math.min(maxY, center.y))
+				);
+			}
 			return;
 		}
 
@@ -652,11 +774,6 @@ public class ControllerManager
 		}
 		cursorAccumX -= dx;
 		cursorAccumY -= dy;
-
-		int minX = origin.x + 2;
-		int minY = origin.y + 2;
-		int maxX = origin.x + Math.max(4, canvas.getWidth() - 3);
-		int maxY = origin.y + Math.max(4, canvas.getHeight() - 3);
 
 		int nextX = Math.max(minX, Math.min(maxX, mouseLoc.x + dx));
 		int nextY = Math.max(minY, Math.min(maxY, mouseLoc.y + dy));
