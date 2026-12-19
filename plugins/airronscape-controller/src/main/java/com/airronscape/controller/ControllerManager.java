@@ -9,6 +9,8 @@ import java.awt.Point;
 import java.awt.PointerInfo;
 import java.awt.Robot;
 import java.awt.Window;
+import java.awt.event.InputEvent;
+import java.awt.event.KeyEvent;
 import java.util.HashMap;
 import java.util.Map;
 import javax.inject.Inject;
@@ -97,6 +99,12 @@ public class ControllerManager
 	// Held controller buttons currently driving each mouse mask / key code.
 	private final Map<Integer, Integer> heldMouse = new HashMap<>();
 	private final Map<Integer, Integer> heldKeys = new HashMap<>();
+	// Drop Item: a pending Shift + Left Click sequence, advanced one step per poll so the
+	// game sees Shift held before the click and the click finished before Shift is released.
+	private static final int DROP_IDLE = 0;
+	private static final int DROP_SHIFT_DOWN = 1;
+	private static final int DROP_CLICK_DOWN = 2;
+	private int dropStage = DROP_IDLE;
 
 	private double yawRemainder;
 	private double pitchRemainder;
@@ -201,6 +209,8 @@ public class ControllerManager
 			System.arraycopy(down, 0, prevDown, 0, BUTTON_COUNT);
 			return;
 		}
+
+		advanceDrop();
 
 		ControllerAction[] bindings = readBindings();
 		boolean precision = false;
@@ -354,6 +364,14 @@ public class ControllerManager
 			case CURSOR_LOCK:
 				cursorLocked = !cursorLocked;
 				break;
+			case DROP:
+				// Edge-triggered: one drop per press, holding never repeats. Ignored while a
+				// previous drop sequence is still finishing.
+				if (dropStage == DROP_IDLE)
+				{
+					startDrop();
+				}
+				break;
 			default:
 				break;
 		}
@@ -404,8 +422,116 @@ public class ControllerManager
 		}
 	}
 
+	private void startDrop()
+	{
+		int shift = KeyEvent.VK_SHIFT;
+		int held = heldKeys.getOrDefault(shift, 0);
+		if (held == 0)
+		{
+			robot.keyPress(shift);
+		}
+		heldKeys.put(shift, held + 1);
+		dropStage = DROP_SHIFT_DOWN;
+	}
+
+	/**
+	 * Advances a pending drop by one step. Called once per poll while focused;
+	 * releaseAllInputs cancels a pending sequence so Shift or the mouse is never left stuck.
+	 */
+	private void advanceDrop()
+	{
+		if (dropStage == DROP_IDLE || robot == null)
+		{
+			return;
+		}
+		int mask = InputEvent.BUTTON1_DOWN_MASK;
+		if (dropStage == DROP_SHIFT_DOWN)
+		{
+			int held = heldMouse.getOrDefault(mask, 0);
+			if (held == 0)
+			{
+				robot.mousePress(mask);
+			}
+			heldMouse.put(mask, held + 1);
+			dropStage = DROP_CLICK_DOWN;
+			return;
+		}
+		// DROP_CLICK_DOWN: finish the click, then release Shift.
+		int held = heldMouse.getOrDefault(mask, 0);
+		if (held <= 1)
+		{
+			if (held == 1)
+			{
+				robot.mouseRelease(mask);
+			}
+			heldMouse.remove(mask);
+		}
+		else
+		{
+			heldMouse.put(mask, held - 1);
+		}
+		int shift = KeyEvent.VK_SHIFT;
+		int shiftHeld = heldKeys.getOrDefault(shift, 0);
+		if (shiftHeld <= 1)
+		{
+			if (shiftHeld == 1)
+			{
+				robot.keyRelease(shift);
+			}
+			heldKeys.remove(shift);
+		}
+		else
+		{
+			heldKeys.put(shift, shiftHeld - 1);
+		}
+		dropStage = DROP_IDLE;
+	}
+
+	private void cancelDrop()
+	{
+		if (dropStage == DROP_IDLE)
+		{
+			return;
+		}
+		// Release only what the drop itself pressed; other buttons keep their holds via refcounts.
+		int shift = KeyEvent.VK_SHIFT;
+		int shiftHeld = heldKeys.getOrDefault(shift, 0);
+		if (shiftHeld <= 1)
+		{
+			if (shiftHeld == 1 && robot != null)
+			{
+				robot.keyRelease(shift);
+			}
+			heldKeys.remove(shift);
+		}
+		else
+		{
+			heldKeys.put(shift, shiftHeld - 1);
+		}
+		if (dropStage == DROP_CLICK_DOWN)
+		{
+			int mask = InputEvent.BUTTON1_DOWN_MASK;
+			int held = heldMouse.getOrDefault(mask, 0);
+			if (held <= 1)
+			{
+				if (held == 1 && robot != null)
+				{
+					robot.mouseRelease(mask);
+				}
+				heldMouse.remove(mask);
+			}
+			else
+			{
+				heldMouse.put(mask, held - 1);
+			}
+		}
+		dropStage = DROP_IDLE;
+	}
+
 	private void releaseAllInputs()
 	{
+		cancelDrop();
+
 		if (robot != null)
 		{
 			for (Map.Entry<Integer, Integer> e : heldMouse.entrySet())

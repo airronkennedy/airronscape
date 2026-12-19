@@ -15,7 +15,8 @@ public enum ControllerAction
 	SCROLL_DOWN("Scroll Down (Zoom Out)", Kind.SCROLL, 1),
 	KEY_ESC("Esc Key", Kind.KEY, KeyEvent.VK_ESCAPE),
 	KEY_SPACE("Space Key", Kind.KEY, KeyEvent.VK_SPACE),
-	KEY_SHIFT("Shift Key", Kind.KEY, KeyEvent.VK_SHIFT),
+	KEY_SHIFT("Hold Shift", Kind.KEY, KeyEvent.VK_SHIFT),
+	DROP_ITEM("Drop Item (Shift+Click)", Kind.DROP, 0),
 	KEY_ENTER("Enter Key", Kind.KEY, KeyEvent.VK_ENTER),
 	KEY_1("1 Key", Kind.KEY, KeyEvent.VK_1),
 	KEY_2("2 Key", Kind.KEY, KeyEvent.VK_2),
@@ -37,7 +38,8 @@ public enum ControllerAction
 		KEY,
 		SCROLL,
 		PRECISION,
-		CURSOR_LOCK
+		CURSOR_LOCK,
+		DROP
 	}
 
 	private final String label;

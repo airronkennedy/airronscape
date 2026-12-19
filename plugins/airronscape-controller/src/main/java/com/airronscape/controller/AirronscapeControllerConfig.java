@@ -172,13 +172,13 @@ public interface AirronscapeControllerConfig extends Config
 	@ConfigItem(
 		keyName = "bindX",
 		name = "X Button",
-		description = "1:1 action for X Button.",
+		description = "1:1 action for X Button. Drop Item needs OSRS setting Shift click to drop items turned on.",
 		section = bindingsSection,
 		position = 2
 	)
 	default ControllerAction bindX()
 	{
-		return ControllerAction.KEY_SHIFT;
+		return ControllerAction.DROP_ITEM;
 	}
 
 	@ConfigItem(
