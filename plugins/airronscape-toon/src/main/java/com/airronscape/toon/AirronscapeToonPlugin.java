@@ -305,6 +305,8 @@ public class AirronscapeToonPlugin extends Plugin implements DrawCallbacks
 	private int uniPostContrast;
 	private int uniPostStylizedSky;
 	private int uniPostCameraPitch;
+	private int uniPostComicHalftone;
+	private int uniPostHalftoneStrength;
 	static int uniBase;
 
 	static final float[] IDENTITY = Mat4.identity();
@@ -701,6 +703,8 @@ public class AirronscapeToonPlugin extends Plugin implements DrawCallbacks
 		uniPostContrast = glGetUniformLocation(glToonProgram, "contrast");
 		uniPostStylizedSky = glGetUniformLocation(glToonProgram, "stylizedSky");
 		uniPostCameraPitch = glGetUniformLocation(glToonProgram, "cameraPitch");
+		uniPostComicHalftone = glGetUniformLocation(glToonProgram, "comicHalftone");
+		uniPostHalftoneStrength = glGetUniformLocation(glToonProgram, "halftoneStrength");
 	}
 
 	private void shutdownProgram()
@@ -1270,6 +1274,8 @@ public class AirronscapeToonPlugin extends Plugin implements DrawCallbacks
 			glUniform1f(uniPostContrast, config.contrast() / 100.0f);
 			glUniform1i(uniPostStylizedSky, config.stylizedSky() ? 1 : 0);
 			glUniform1f(uniPostCameraPitch, lastCameraPitch);
+			glUniform1i(uniPostComicHalftone, config.comicHalftone() ? 1 : 0);
+			glUniform1f(uniPostHalftoneStrength, config.halftoneStrength() / 100.0f);
 
 			glBindVertexArray(vaoToonHandle);
 			glDrawArrays(GL_TRIANGLE_FAN, 0, 4);

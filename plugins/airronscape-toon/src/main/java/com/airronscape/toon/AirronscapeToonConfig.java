@@ -53,21 +53,21 @@ public interface AirronscapeToonConfig extends Config
 	)
 	default int outlineStrength()
 	{
-		return 78;
+		return 100;
 	}
 
-	@Range(min = 1, max = 4)
+	@Range(min = 1, max = 6)
 	@Units(Units.PIXELS)
 	@ConfigItem(
 		keyName = "outlineThickness",
 		name = "Outline Thickness",
-		description = "Pixel thickness of ink outlines (1 = crisp fine lines, 2 = classic comic ink, 3-4 = bold graphic novel).",
+		description = "Pixel thickness of ink outlines (1 = crisp fine lines, 3 = bold comic ink, 4-6 = heavy graphic novel ink).",
 		section = toonSection,
 		position = 2
 	)
 	default int outlineThickness()
 	{
-		return 2;
+		return 3;
 	}
 
 	@Range(min = 0, max = 100)
@@ -81,7 +81,7 @@ public interface AirronscapeToonConfig extends Config
 	)
 	default int celIntensity()
 	{
-		return 82;
+		return 100;
 	}
 
 	@Range(min = 2, max = 6)
@@ -97,7 +97,7 @@ public interface AirronscapeToonConfig extends Config
 		return 3;
 	}
 
-	@Range(min = 50, max = 180)
+	@Range(min = 50, max = 220)
 	@Units(Units.PERCENT)
 	@ConfigItem(
 		keyName = "saturation",
@@ -108,10 +108,10 @@ public interface AirronscapeToonConfig extends Config
 	)
 	default int saturation()
 	{
-		return 118;
+		return 140;
 	}
 
-	@Range(min = 60, max = 160)
+	@Range(min = 60, max = 200)
 	@Units(Units.PERCENT)
 	@ConfigItem(
 		keyName = "contrast",
@@ -122,7 +122,33 @@ public interface AirronscapeToonConfig extends Config
 	)
 	default int contrast()
 	{
-		return 108;
+		return 130;
+	}
+
+	@ConfigItem(
+		keyName = "comicHalftone",
+		name = "Comic Shadow Crosshatch",
+		description = "Adds comic-book crosshatch and halftone dots inside dark shadow bands for the Comic / Borderlands preset.",
+		section = toonSection,
+		position = 7
+	)
+	default boolean comicHalftone()
+	{
+		return true;
+	}
+
+	@Range(min = 0, max = 100)
+	@Units(Units.PERCENT)
+	@ConfigItem(
+		keyName = "halftoneStrength",
+		name = "Crosshatch Strength",
+		description = "How dark the comic shadow crosshatch and halftone dots appear.",
+		section = toonSection,
+		position = 8
+	)
+	default int halftoneStrength()
+	{
+		return 80;
 	}
 
 	@ConfigItem(
@@ -130,7 +156,7 @@ public interface AirronscapeToonConfig extends Config
 		name = "Stylized Cartoon Sky",
 		description = "Replaces flat sky color with a preset-matched cartoon sky gradient while keeping underground caves dark.",
 		section = toonSection,
-		position = 7
+		position = 9
 	)
 	default boolean stylizedSky()
 	{
@@ -142,7 +168,7 @@ public interface AirronscapeToonConfig extends Config
 		name = "Keep UI Crisp",
 		description = "Keeps chatbox, inventory, minimap, and menus razor-sharp and unfiltered while stylizing only the 3D world.",
 		section = toonSection,
-		position = 8
+		position = 10
 	)
 	default boolean keepUiCrisp()
 	{

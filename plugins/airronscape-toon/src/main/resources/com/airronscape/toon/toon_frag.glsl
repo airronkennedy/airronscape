@@ -60,7 +60,7 @@ vec3 applyCelShading(vec3 rgb, int preset, float intensity, float bands) {
   float safeLum = max(lum, 0.0005);
 
   // Softness of cel band transitions per preset
-  float edgeSoft = (preset == 0) ? 0.11 : ((preset == 1) ? 0.17 : 0.28);
+  float edgeSoft = (preset == 0) ? 0.035 : ((preset == 1) ? 0.17 : 0.28);
 
   // Quantize luminance into stepped bands with anti-aliased transitions
   float scaled = clamp(lum, 0.0, 1.0) * bands;
@@ -69,25 +69,33 @@ vec3 applyCelShading(vec3 rgb, int preset, float intensity, float bands) {
   float smoothStep = smoothstep(0.5 - edgeSoft, 0.5 + edgeSoft, bandFrac);
   float celLum = clamp((bandIdx + smoothStep + 0.18) / (bands + 0.18), 0.0, 1.0);
 
+  float band = clamp(floor(bandIdx + smoothStep), 0.0, bands - 1.0);
+  float bandT = (bands > 1.0) ? band / (bands - 1.0) : 1.0;
+  if (preset == 0) {
+    // Comic / Borderlands: hard posterized 3-4 tone lighting with a deep shadow band
+    float comicLum = (bandT < 0.01) ? 0.30 : mix(0.52, 1.06, bandT);
+    celLum = clamp(mix(celLum, comicLum, 0.85), 0.0, 1.0);
+  }
+
   // Lift shadow floor slightly for bright/pastel presets so colors stay clean
   if (preset == 1) {
     celLum = mix(celLum, pow(celLum, 0.86), 0.55);
   } else if (preset == 2) {
     celLum = mix(celLum, celLum * 0.88 + 0.09, 0.65);
   } else {
-    // Comic / Borderlands: crisp deep shadows and punchy highlights
-    celLum = clamp((celLum - 0.5) * 1.10 + 0.5, 0.0, 1.0);
+    // Comic / Borderlands: keep the hard posterized tones
+    celLum = clamp(celLum, 0.0, 1.0);
   }
 
-  float gain = clamp(celLum / safeLum, 0.25, 2.25);
+  float gain = clamp(celLum / safeLum, (preset == 0) ? 0.18 : 0.25, (preset == 0) ? 2.8 : 2.25);
   vec3 celRgb = clamp(rgb * gain, 0.0, 1.0);
 
   // Subtle preset shadow/highlight hue stylization
   float shadowMask = 1.0 - smoothstep(0.15, 0.55, celLum);
   float highlightMask = smoothstep(0.60, 0.95, celLum);
   if (preset == 0) {
-    celRgb = mix(celRgb, celRgb * vec3(0.90, 0.93, 1.06), shadowMask * 0.28);
-    celRgb = mix(celRgb, celRgb * vec3(1.04, 1.02, 0.97), highlightMask * 0.20);
+    celRgb = mix(celRgb, celRgb * vec3(0.80, 0.84, 1.12), shadowMask * 0.45);
+    celRgb = mix(celRgb, celRgb * vec3(1.08, 1.04, 0.95), highlightMask * 0.30);
   } else if (preset == 1) {
     celRgb = mix(celRgb, celRgb * vec3(0.86, 0.98, 1.08), shadowMask * 0.25);
     celRgb = mix(celRgb, celRgb * vec3(1.05, 1.04, 0.94), highlightMask * 0.22);

@@ -11,6 +11,8 @@ uniform float saturation;
 uniform float contrast;
 uniform int stylizedSky;
 uniform float cameraPitch;
+uniform int comicHalftone;
+uniform float halftoneStrength;
 
 in vec2 TexCoord;
 
@@ -69,10 +71,10 @@ vec3 applyPresetColorGrade(vec3 col, int preset, float userSat, float userContra
   vec3 c = col;
 
   if (preset == 0) {
-    // Comic / Borderlands: punchy graphic contrast + rich darks
-    c = (c - 0.5) * 1.12 + 0.5;
+    // Comic / Borderlands: over-the-top graphic-novel contrast + punchy saturation
+    c = (c - 0.5) * 1.26 + 0.5;
     float l = luma(c);
-    c = mix(vec3(l), c, 1.12);
+    c = mix(vec3(l), c, 1.32);
   } else if (preset == 1) {
     // Wind Waker: vivid turquoise sea, bright emerald grass, lifted sunlit tones
     c = pow(max(c, 0.0), vec3(0.95, 0.94, 0.93));
@@ -98,6 +100,44 @@ vec3 applyPresetColorGrade(vec3 col, int preset, float userSat, float userContra
   return clamp(c, 0.0, 1.0);
 }
 
+float comicShadowMask(vec3 c) {
+  // Dark shadow bands of the posterized image get the comic ink treatment
+  float l = luma(c);
+  return 1.0 - smoothstep(0.16, 0.42, l);
+}
+
+float hatchLine(float v, float width) {
+  float d = abs(fract(v) - 0.5);
+  float aa = fwidth(v) * 0.75 + 0.001;
+  return 1.0 - smoothstep(width - aa, width + aa, d);
+}
+
+vec3 applyComicHalftone(vec3 col, float strength) {
+  float shadow = comicShadowMask(col);
+  if (shadow <= 0.001 || strength <= 0.001) {
+    return col;
+  }
+  vec2 px = gl_FragCoord.xy;
+  float spacing = 5.0;
+  // Diagonal crosshatch: one direction in shadows, both in the deepest shadows
+  float h1 = hatchLine((px.x + px.y) / spacing, 0.16);
+  float h2 = hatchLine((px.x - px.y) / spacing, 0.16);
+  float deep = 1.0 - smoothstep(0.08, 0.26, luma(col));
+  float hatch = max(h1, h2 * deep);
+
+  // Halftone dot accent on a rotated grid
+  float cs = 0.7071;
+  vec2 r = vec2(px.x * cs - px.y * cs, px.x * cs + px.y * cs) / 6.0;
+  vec2 cell = fract(r) - 0.5;
+  float radius = mix(0.16, 0.34, shadow);
+  float dotAa = fwidth(r.x) * 0.9 + 0.01;
+  float dots = 1.0 - smoothstep(radius - dotAa, radius + dotAa, length(cell));
+
+  float pattern = clamp(max(hatch, dots * 0.85), 0.0, 1.0);
+  float ink = pattern * shadow * strength;
+  return mix(col, col * 0.12 + vec3(0.01, 0.01, 0.02), ink);
+}
+
 void main() {
   vec3 baseColor = texture(sceneColor, TexCoord).rgb;
   float rawDepth = texture(sceneDepth, TexCoord).r;
@@ -110,6 +150,11 @@ void main() {
 
   // Apply color grading before ink outlines so ink stays pure & crisp
   col = applyPresetColorGrade(col, toonPreset, saturation, contrast);
+
+  // Comic shadow crosshatch / halftone accent (Comic / Borderlands)
+  if (comicHalftone == 1 && toonPreset == 0 && !isSky) {
+    col = applyComicHalftone(col, halftoneStrength);
+  }
 
   if (outlineStrength > 0.001) {
     vec2 off = texelSize * outlineThickness;
@@ -154,10 +199,32 @@ void main() {
     vec3 inkColor;
 
     if (toonPreset == 0) {
-      // Comic / Borderlands: bold crisp black ink on silhouettes + strong interior lines
-      depthEdge = smoothstep(0.32, 0.92, depthGrad);
-      colorEdge = smoothstep(0.55, 1.35, colorGrad) * 0.72 * distFade;
-      inkColor = vec3(0.05, 0.04, 0.06);
+      // Comic / Borderlands: over-the-top bold black ink with higher sensitivity,
+      // plus ink dilation so lines grow thicker with the Outline Thickness slider
+      depthEdge = smoothstep(0.14, 0.48, depthGrad);
+      colorEdge = smoothstep(0.30, 0.90, colorGrad) * 0.92 * distFade;
+
+      float dCenter = linearLogDepth(rawDepth);
+      float dilate = 0.0;
+      for (int k = 0; k < 8; ++k) {
+        float ang = float(k) * 0.785398;
+        vec2 d = vec2(cos(ang), sin(ang)) * off;
+        float nd = linearLogDepth(texture(sceneDepth, TexCoord + d).r);
+        // Silhouette test: only ink the nearer side so lines stay crisp
+        float jump = dCenter - nd;
+        dilate = max(dilate, smoothstep(0.20, 0.55, jump));
+      }
+      // Inner ring keeps thick lines solid instead of hollow
+      if (outlineThickness > 1.5) {
+        for (int k = 0; k < 8; ++k) {
+          float ang = float(k) * 0.785398 + 0.3927;
+          vec2 d = vec2(cos(ang), sin(ang)) * off * 0.5;
+          float nd = linearLogDepth(texture(sceneDepth, TexCoord + d).r);
+          dilate = max(dilate, smoothstep(0.20, 0.55, dCenter - nd));
+        }
+      }
+      depthEdge = max(depthEdge, dilate);
+      inkColor = vec3(0.015, 0.012, 0.02);
     } else if (toonPreset == 1) {
       // Wind Waker: crisp clean silhouettes, lighter interior detail lines
       depthEdge = smoothstep(0.38, 1.05, depthGrad) * 0.90;
