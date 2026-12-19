@@ -90,8 +90,15 @@ public class SeaChartFrame extends JFrame
 		setContentPane(root);
 
 		refreshTimer = new Timer(600, e -> {
-			updateStatus();
-			canvas.repaint();
+			try
+			{
+				updateStatus();
+				canvas.repaint();
+			}
+			catch (Throwable t)
+				{
+				SailingNavigatorPlugin.logSeaChart("Sea Chart refresh failed", t);
+			}
 		});
 		addWindowListener(new java.awt.event.WindowAdapter()
 		{
@@ -113,11 +120,29 @@ public class SeaChartFrame extends JFrame
 	{
 		if (!isVisible())
 		{
+			setLocationRelativeTo(null);
 			setVisible(true);
 			refreshTimer.start();
-			SwingUtilities.invokeLater(canvas::centerOnBoatOrWorld);
+			SwingUtilities.invokeLater(() -> {
+				try
+				{
+					canvas.centerOnBoatOrWorld();
+				}
+				catch (Throwable t)
+				{
+					SailingNavigatorPlugin.logSeaChart("Sea Chart centering failed", t);
+				}
+			});
 		}
+		if (getState() == java.awt.Frame.ICONIFIED)
+		{
+			setState(java.awt.Frame.NORMAL);
+		}
+		// Bring above the RuneLite window even if it is focused or on top.
+		setAlwaysOnTop(true);
 		toFront();
+		requestFocus();
+		SwingUtilities.invokeLater(() -> setAlwaysOnTop(false));
 		repaint();
 	}
 
@@ -374,11 +399,14 @@ public class SeaChartFrame extends JFrame
 		protected void paintComponent(Graphics g0)
 		{
 			super.paintComponent(g0);
+			Graphics2D g = null;
+			try
+			{
 			if (!viewInitialized && getWidth() > 0)
 			{
 				centerOnBoatOrWorld();
 			}
-			Graphics2D g = (Graphics2D) g0.create();
+			g = (Graphics2D) g0.create();
 			g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 			g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
 
@@ -397,8 +425,25 @@ public class SeaChartFrame extends JFrame
 			}
 			drawRoute(g);
 			drawBoat(g);
-			drawHover(g);
-			g.dispose();
+				drawHover(g);
+			}
+			catch (Throwable t)
+			{
+				SailingNavigatorPlugin.logSeaChart("Sea Chart paint failed", t);
+				if (g == null)
+				{
+					g = (Graphics2D) g0.create();
+				}
+				g.setColor(new Color(255, 120, 120));
+				g.drawString("Sea Chart drawing error: " + t + " (see .runelite/logs/airronscape-loader.log)", 12, getHeight() - 12);
+			}
+			finally
+			{
+				if (g != null)
+				{
+					g.dispose();
+				}
+			}
 		}
 
 		private void drawOcean(Graphics2D g)

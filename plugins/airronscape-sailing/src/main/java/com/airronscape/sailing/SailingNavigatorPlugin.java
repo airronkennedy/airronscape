@@ -93,6 +93,12 @@ public class SailingNavigatorPlugin extends Plugin
 	private NavigationButton navButton;
 	private SeaChartFrame seaChartFrame;
 
+	// Snapshots updated on the client thread (GameTick) so Swing windows and panels
+	// never call Client methods such as getLocalPlayer() from the EDT.
+	private volatile WorldPoint cachedOverworldLocation;
+	private volatile int cachedSailingLevel = 1;
+	private volatile int cachedCombatLevel = 3;
+
 	private static final int CLICK_DRAG_TOLERANCE_PX = 5;
 
 	private static final int[] MAP_UI_WIDGETS = {
@@ -277,6 +283,8 @@ public class SailingNavigatorPlugin extends Plugin
 	@Subscribe
 	public void onGameTick(GameTick tick)
 	{
+		refreshClientSnapshots();
+
 		if (waypoints.isEmpty())
 		{
 			return;
@@ -324,12 +332,53 @@ public class SailingNavigatorPlugin extends Plugin
 	public void openSeaChart()
 	{
 		SwingUtilities.invokeLater(() -> {
-			if (seaChartFrame == null)
+			try
 			{
-				seaChartFrame = new SeaChartFrame(this);
+				if (seaChartFrame == null || !seaChartFrame.isDisplayable())
+				{
+					seaChartFrame = new SeaChartFrame(this);
+				}
+				seaChartFrame.showChart();
+				logSeaChart("Sea Chart opened.");
 			}
-			seaChartFrame.showChart();
+			catch (Throwable t)
+			{
+				log.warn("Could not open the Airronscape Sea Chart", t);
+				logSeaChart("Could not open the Sea Chart: " + t);
+				try
+				{
+					javax.swing.JOptionPane.showMessageDialog(null,
+						"The Airronscape Sea Chart could not open: " + t + "\nDetails were written to .runelite/logs/airronscape-loader.log",
+						"Airronscape Sailing Navigator", javax.swing.JOptionPane.ERROR_MESSAGE);
+				}
+				catch (Throwable ignored)
+				{
+				}
+			}
 		});
+	}
+
+	static void logSeaChart(String message)
+	{
+		try
+		{
+			java.io.File logs = new java.io.File(new java.io.File(System.getProperty("user.home", "."), ".runelite"), "logs");
+			logs.mkdirs();
+			try (java.io.PrintWriter pw = new java.io.PrintWriter(new java.io.FileWriter(new java.io.File(logs, "airronscape-loader.log"), true)))
+			{
+				pw.println(java.time.Instant.now() + " [SAILING] " + message);
+			}
+		}
+		catch (Throwable ignored)
+		{
+		}
+	}
+
+	static void logSeaChart(String message, Throwable t)
+	{
+		java.io.StringWriter sw = new java.io.StringWriter();
+		t.printStackTrace(new java.io.PrintWriter(sw));
+		logSeaChart(message + ": " + sw);
 	}
 
 	public void toggleDrawMode()
@@ -396,7 +445,46 @@ public class SailingNavigatorPlugin extends Plugin
 		return total;
 	}
 
+	private void refreshClientSnapshots()
+	{
+		try
+		{
+			cachedOverworldLocation = computePlayerOverworldLocation();
+		}
+		catch (Throwable t)
+		{
+			log.debug("Could not snapshot player location", t);
+		}
+		try
+		{
+			cachedSailingLevel = computeSailingLevel();
+			cachedCombatLevel = computeCombatLevel();
+		}
+		catch (Throwable t)
+		{
+			log.debug("Could not snapshot levels", t);
+		}
+	}
+
+	/** Safe to call from any thread: returns the last GameTick snapshot. */
 	public WorldPoint getPlayerOverworldLocation()
+	{
+		return cachedOverworldLocation;
+	}
+
+	/** Safe to call from any thread: returns the last GameTick snapshot. */
+	public int getSailingLevel()
+	{
+		return cachedSailingLevel;
+	}
+
+	/** Safe to call from any thread: returns the last GameTick snapshot. */
+	public int getCombatLevel()
+	{
+		return cachedCombatLevel;
+	}
+
+	private WorldPoint computePlayerOverworldLocation()
 	{
 		Player local = client.getLocalPlayer();
 		if (local == null)
@@ -426,7 +514,7 @@ public class SailingNavigatorPlugin extends Plugin
 		return local.getWorldLocation();
 	}
 
-	public int getSailingLevel()
+	private int computeSailingLevel()
 	{
 		try
 		{
@@ -438,7 +526,7 @@ public class SailingNavigatorPlugin extends Plugin
 		}
 	}
 
-	public int getCombatLevel()
+	private int computeCombatLevel()
 	{
 		Player local = client.getLocalPlayer();
 		if (local != null && local.getCombatLevel() > 0)
