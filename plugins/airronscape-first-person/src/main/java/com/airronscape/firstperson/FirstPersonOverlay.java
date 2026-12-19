@@ -45,7 +45,9 @@ public class FirstPersonOverlay extends Overlay
 		String keyText = (keybind != null && !Keybind.NOT_SET.equals(keybind))
 			? keybind.toString()
 			: "Hotkey";
-		String label = "FP ON [" + keyText + "]";
+		String label = plugin.isControllerConnected()
+			? "FP ON [" + keyText + "] | PAD"
+			: "FP ON [" + keyText + "]";
 
 		graphics.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 		graphics.setFont(BADGE_FONT);

@@ -7,6 +7,7 @@ import net.runelite.client.config.ConfigItem;
 import net.runelite.client.config.ConfigSection;
 import net.runelite.client.config.Keybind;
 import net.runelite.client.config.Range;
+import net.runelite.client.config.Units;
 
 @ConfigGroup("airronscapeFirstPerson")
 public interface FirstPersonConfig extends Config
@@ -26,9 +27,23 @@ public interface FirstPersonConfig extends Config
 	String cameraSection = "camera";
 
 	@ConfigSection(
+		name = "First-Person Arms",
+		description = "Animated first-person arms and equipped weapon/shield viewmodel.",
+		position = 2
+	)
+	String armsSection = "arms";
+
+	@ConfigSection(
+		name = "Controller / Gamepad",
+		description = "1:1 Windows XInput controller support.",
+		position = 3
+	)
+	String controllerSection = "controller";
+
+	@ConfigSection(
 		name = "Visibility",
 		description = "Hide your own model or followers so they do not block the view.",
-		position = 2
+		position = 4
 	)
 	String visibilitySection = "visibility";
 
@@ -129,6 +144,120 @@ public interface FirstPersonConfig extends Config
 	default int autoAlignSpeed()
 	{
 		return 6;
+	}
+
+	@ConfigItem(
+		keyName = "showFirstPersonArms",
+		name = "Show First-Person Arms",
+		description = "Render animated first-person arms holding your currently equipped weapon and shield.",
+		section = armsSection,
+		position = 0
+	)
+	default boolean showFirstPersonArms()
+	{
+		return true;
+	}
+
+	@Range(min = 60, max = 160)
+	@Units(Units.PERCENT)
+	@ConfigItem(
+		keyName = "armsScale",
+		name = "Arms Scale",
+		description = "Scale of the first-person arms and equipped gear viewmodel (60% to 160%).",
+		section = armsSection,
+		position = 1
+	)
+	default int armsScale()
+	{
+		return 100;
+	}
+
+	@ConfigItem(
+		keyName = "cartoonInkOutlines",
+		name = "Cartoon Ink Outlines",
+		description = "Draw bold dark comic ink outlines on arms and held equipment to match Airronscape Toon.",
+		section = armsSection,
+		position = 2
+	)
+	default boolean cartoonInkOutlines()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "armStyle",
+		name = "Arm Style",
+		description = "Sleeve and gauntlet style (Auto adapts subtly to your equipped torso and gloves).",
+		section = armsSection,
+		position = 3
+	)
+	default ArmStyle armStyle()
+	{
+		return ArmStyle.AUTO_ADVENTURER;
+	}
+
+	@ConfigItem(
+		keyName = "enableControllerSupport",
+		name = "Enable Controller Support",
+		description = "Enable 1:1 Windows XInput controller support (Right Stick look, Left Stick cursor, A/B click, R3/Back toggle FP).",
+		section = controllerSection,
+		position = 0
+	)
+	default boolean enableControllerSupport()
+	{
+		return true;
+	}
+
+	@Range(min = 20, max = 200)
+	@ConfigItem(
+		keyName = "controllerLookSensitivity",
+		name = "Look Sensitivity",
+		description = "Right-stick camera rotation speed.",
+		section = controllerSection,
+		position = 1
+	)
+	default int controllerLookSensitivity()
+	{
+		return 100;
+	}
+
+	@Range(min = 100, max = 1400)
+	@ConfigItem(
+		keyName = "controllerCursorSpeed",
+		name = "Cursor Speed",
+		description = "Left-stick mouse cursor speed in pixels per second.",
+		section = controllerSection,
+		position = 2
+	)
+	default int controllerCursorSpeed()
+	{
+		return 650;
+	}
+
+	@Range(min = 5, max = 40)
+	@Units(Units.PERCENT)
+	@ConfigItem(
+		keyName = "stickDeadzone",
+		name = "Stick Deadzone",
+		description = "Analog stick deadzone percentage to prevent drift.",
+		section = controllerSection,
+		position = 3
+	)
+	default int stickDeadzone()
+	{
+		return 18;
+	}
+
+	@ConfigItem(
+		keyName = "invertLookY",
+		name = "Invert Look Y",
+		description = "Invert vertical camera look on the right analog stick.",
+		section = controllerSection,
+		position = 4
+	)
+	default boolean invertLookY()
+	{
+		return false;
 	}
 
 	@ConfigItem(

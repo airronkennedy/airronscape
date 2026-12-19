@@ -30,8 +30,8 @@ import net.runelite.client.util.HotkeyListener;
 @Slf4j
 @PluginDescriptor(
 	name = "Airronscape First Person",
-	description = "True eye-level first-person perspective camera with unlocked horizon pitch, Sailing boat support, auto-hidden player model, and instant F8 toggle.",
-	tags = {"airronscape", "first", "person", "camera", "pov", "immersion"}
+	description = "True eye-level first-person perspective camera with animated first-person arms, equipped gear viewmodel, Sailing boat support, 1:1 XInput controller support, and instant F8 toggle.",
+	tags = {"airronscape", "first", "person", "camera", "pov", "arms", "controller", "gamepad"}
 )
 public class FirstPersonPlugin extends Plugin
 {
@@ -63,8 +63,23 @@ public class FirstPersonPlugin extends Plugin
 	@Inject
 	private FirstPersonOverlay overlay;
 
+	@Inject
+	private FirstPersonHandsOverlay handsOverlay;
+
+	private ControllerManager controllerManager;
+
 	@Getter
 	private volatile boolean active;
+
+	@Getter
+	private volatile double playerMoveSpeed;
+
+	@Getter
+	private volatile double playerStrafeSpeed;
+
+	private boolean hasPrevPlayerPos;
+	private double prevPlayerX;
+	private double prevPlayerY;
 
 	private boolean appliedCameraState;
 	private int savedPitchBeforeEnable = -1;
@@ -89,8 +104,12 @@ public class FirstPersonPlugin extends Plugin
 	@Override
 	protected void startUp()
 	{
+		controllerManager = new ControllerManager(client, this, config);
+		controllerManager.startUp();
+
 		keyManager.registerKeyListener(toggleListener);
 		hooks.registerRenderableDrawListener(drawListener);
+		overlayManager.add(handsOverlay);
 		overlayManager.add(overlay);
 
 		if (config.startEnabled())
@@ -102,10 +121,23 @@ public class FirstPersonPlugin extends Plugin
 	@Override
 	protected void shutDown()
 	{
+		if (controllerManager != null)
+		{
+			controllerManager.shutDown();
+		}
 		keyManager.unregisterKeyListener(toggleListener);
 		hooks.unregisterRenderableDrawListener(drawListener);
+		overlayManager.remove(handsOverlay);
 		overlayManager.remove(overlay);
+		hasPrevPlayerPos = false;
+		playerMoveSpeed = 0.0;
+		playerStrafeSpeed = 0.0;
 		deactivate();
+	}
+
+	public boolean isControllerConnected()
+	{
+		return controllerManager != null && controllerManager.isControllerConnected();
 	}
 
 	public void toggleFirstPerson()
@@ -123,6 +155,7 @@ public class FirstPersonPlugin extends Plugin
 	private void activate()
 	{
 		active = true;
+		hasPrevPlayerPos = false;
 		clientThread.invokeLater(() ->
 		{
 			if (!active)
@@ -130,7 +163,7 @@ public class FirstPersonPlugin extends Plugin
 				return;
 			}
 			applyFreeCameraState(true);
-			updateFirstPersonCamera();
+			updateFirstPersonCamera(false);
 		});
 	}
 
@@ -181,6 +214,7 @@ public class FirstPersonPlugin extends Plugin
 	{
 		if (event.getGameState() == GameState.LOGGED_IN && active)
 		{
+			hasPrevPlayerPos = false;
 			applyFreeCameraState(false);
 		}
 	}
@@ -198,18 +232,23 @@ public class FirstPersonPlugin extends Plugin
 			alignCameraBehindPlayer();
 		}
 
-		updateFirstPersonCamera();
+		updateFirstPersonCamera(true);
 	}
 
 	@Subscribe
 	public void onBeforeRender(BeforeRender event)
 	{
+		if (controllerManager != null)
+		{
+			controllerManager.poll();
+		}
+
 		if (!active || client.getGameState() != GameState.LOGGED_IN)
 		{
 			return;
 		}
 
-		updateFirstPersonCamera();
+		updateFirstPersonCamera(false);
 	}
 
 	private void alignCameraBehindPlayer()
@@ -250,7 +289,7 @@ public class FirstPersonPlugin extends Plugin
 		client.setCameraYawTarget(nextYaw);
 	}
 
-	private void updateFirstPersonCamera()
+	private void updateFirstPersonCamera(boolean sampleVelocity)
 	{
 		Player localPlayer = client.getLocalPlayer();
 		if (localPlayer == null)
@@ -303,10 +342,36 @@ public class FirstPersonPlugin extends Plugin
 		double sinPitch = Math.sin(pitchRad);
 		double cosPitch = Math.cos(pitchRad);
 
+		double curX = mainWorldPoint.getX();
+		double curY = mainWorldPoint.getY();
+		if (sampleVelocity)
+		{
+			if (hasPrevPlayerPos)
+			{
+				double dx = curX - prevPlayerX;
+				double dy = curY - prevPlayerY;
+				double dist = Math.hypot(dx, dy);
+				if (dist < 512.0)
+				{
+					// Right vector (90 deg clockwise from forward = (sinYaw, -cosYaw)) is (-cosYaw, -sinYaw)
+					playerMoveSpeed = dist;
+					playerStrafeSpeed = dx * (-cosYaw) + dy * (-sinYaw);
+				}
+				else
+				{
+					playerMoveSpeed = 0.0;
+					playerStrafeSpeed = 0.0;
+				}
+			}
+			prevPlayerX = curX;
+			prevPlayerY = curY;
+			hasPrevPlayerPos = true;
+		}
+
 		double forward = config.forwardOffset();
-		double eyeX = mainWorldPoint.getX() + forward * sinYaw;
+		double eyeX = curX + forward * sinYaw;
 		double eyeY = groundHeight - config.eyeHeightOffset();
-		double eyeZ = mainWorldPoint.getY() - forward * cosYaw;
+		double eyeZ = curY - forward * cosYaw;
 
 		// OSRS free-camera orbit distance: D(pitch) = 750 + 0.46875 * pitch
 		double orbitDistance = 750.0 + 0.46875 * pitch;
