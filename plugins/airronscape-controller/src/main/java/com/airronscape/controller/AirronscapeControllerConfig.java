@@ -1,9 +1,11 @@
 package com.airronscape.controller;
 
+import java.awt.event.KeyEvent;
 import net.runelite.client.config.Config;
 import net.runelite.client.config.ConfigGroup;
 import net.runelite.client.config.ConfigItem;
 import net.runelite.client.config.ConfigSection;
+import net.runelite.client.config.Keybind;
 import net.runelite.client.config.Range;
 import net.runelite.client.config.Units;
 
@@ -52,7 +54,19 @@ public interface AirronscapeControllerConfig extends Config
 	)
 	default boolean crosshairAimEnabled()
 	{
-		return true;
+		return false;
+	}
+
+	@ConfigItem(
+		keyName = "crosshairAimToggleKey",
+		name = "Crosshair Aim Hotkey",
+		description = "Keyboard hotkey that toggles Skyrim-style Crosshair Aim on or off. Pressing Esc also turns Crosshair Aim off.",
+		section = sticksSection,
+		position = 1
+	)
+	default Keybind crosshairAimToggleKey()
+	{
+		return new Keybind(KeyEvent.VK_F9, 0);
 	}
 
 	@ConfigItem(
@@ -60,7 +74,7 @@ public interface AirronscapeControllerConfig extends Config
 		name = "Left Stick Mode",
 		description = "What the left analog stick controls (used in Free Cursor mode or when a right-click menu is open).",
 		section = sticksSection,
-		position = 1
+		position = 2
 	)
 	default StickMode leftStickMode()
 	{
@@ -72,7 +86,7 @@ public interface AirronscapeControllerConfig extends Config
 		name = "Right Stick Mode",
 		description = "What the right analog stick controls.",
 		section = sticksSection,
-		position = 2
+		position = 3
 	)
 	default StickMode rightStickMode()
 	{
@@ -85,7 +99,7 @@ public interface AirronscapeControllerConfig extends Config
 		name = "Cursor Speed",
 		description = "Mouse cursor speed in pixels per second at full stick tilt.",
 		section = sticksSection,
-		position = 3
+		position = 4
 	)
 	default int cursorSpeed()
 	{
@@ -99,7 +113,7 @@ public interface AirronscapeControllerConfig extends Config
 		name = "Precision Slow-Down",
 		description = "Cursor speed while holding the Precision Hold button, as a percentage of normal speed.",
 		section = sticksSection,
-		position = 4
+		position = 5
 	)
 	default int precisionMultiplier()
 	{
@@ -111,7 +125,7 @@ public interface AirronscapeControllerConfig extends Config
 		name = "Cursor Lock",
 		description = "Locks the cursor in place so stick movement cannot move it (toggleable with the Toggle Cursor Lock button, default L3).",
 		section = sticksSection,
-		position = 5
+		position = 6
 	)
 	default boolean cursorLockEnabled()
 	{
@@ -124,7 +138,7 @@ public interface AirronscapeControllerConfig extends Config
 		name = "Camera Look Sensitivity",
 		description = "Camera rotation speed for sticks set to Camera Look.",
 		section = sticksSection,
-		position = 6
+		position = 7
 	)
 	default int lookSensitivity()
 	{
@@ -138,7 +152,7 @@ public interface AirronscapeControllerConfig extends Config
 		name = "Stick Deadzone",
 		description = "Analog stick deadzone percentage to prevent drift.",
 		section = sticksSection,
-		position = 7
+		position = 8
 	)
 	default int stickDeadzone()
 	{
@@ -150,7 +164,7 @@ public interface AirronscapeControllerConfig extends Config
 		name = "Invert Camera Y",
 		description = "Invert vertical camera look.",
 		section = sticksSection,
-		position = 8
+		position = 9
 	)
 	default boolean invertCameraY()
 	{

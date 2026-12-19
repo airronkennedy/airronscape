@@ -204,6 +204,20 @@ public class ControllerManager
 		crosshairAim = enabled;
 	}
 
+	/**
+	 * Flips Crosshair Aim and returns the new state. Turning it on clears cursor lock so the
+	 * aim state is never silently blocked by a lock.
+	 */
+	public boolean toggleCrosshairAim()
+	{
+		crosshairAim = !crosshairAim;
+		if (crosshairAim)
+		{
+			cursorLocked = false;
+		}
+		return crosshairAim;
+	}
+
 	public void poll()
 	{
 		if (!available)
@@ -269,7 +283,10 @@ public class ControllerManager
 		double[] right = applyRadialDeadzone(state.Gamepad.sThumbRX / 32767.0, state.Gamepad.sThumbRY / 32767.0, deadzone);
 
 		boolean loggedIn = client.getGameState() == GameState.LOGGED_IN;
-		boolean snapCrosshair = crosshairAim && !cursorLocked && loggedIn && !client.isMenuOpen();
+		// Safety guard: only ever move the cursor while a controller is actually connected,
+		// the window has focus, the player is logged in, and no right-click menu is open.
+		boolean snapCrosshair = crosshairAim && controllerConnected && isWindowFocused()
+			&& !cursorLocked && loggedIn && !client.isMenuOpen();
 
 		if (snapCrosshair)
 		{
@@ -389,11 +406,7 @@ public class ControllerManager
 				robot.mouseWheel(action.getCode());
 				break;
 			case CROSSHAIR_AIM:
-				crosshairAim = !crosshairAim;
-				if (crosshairAim)
-				{
-					cursorLocked = false;
-				}
+				toggleCrosshairAim();
 				break;
 			case CURSOR_LOCK:
 				cursorLocked = !cursorLocked;
