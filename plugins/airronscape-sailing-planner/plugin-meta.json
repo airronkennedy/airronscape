@@ -1,0 +1,6 @@
+{
+  "id": "airronscape-sailing-planner",
+  "name": "Airronscape Sailing Quest Planner",
+  "description": "Tracks every Sailing quest prerequisite (live skill levels and quest states) and recommends fast or AFK training methods for each missing level.",
+  "version": "1.0.0"
+}
