@@ -42,6 +42,8 @@ uniform ivec2 targetDimensions;
 uniform vec4 alphaOverlay;
 uniform int keepUiCrisp;
 uniform int realismPreset;
+uniform int uiTheme;
+uniform ivec4 uiMenuRect;
 
 #if COLORBLIND_MODE > 0
 #include "colorblind.glsl"
@@ -78,6 +80,37 @@ void main() {
 #endif
 
   c = alphaBlend(c, alphaOverlay);
+
+  // Surgical right-click context menu restyling (only inside open menu bounds, preserving 100% of menu text)
+  if (uiTheme > 0 && uiMenuRect.z > 0 && uiMenuRect.w > 0 && c.a > 0.05) {
+    vec2 srcPx = TexCoord * vec2(sourceDimensions);
+    float rx = srcPx.x - float(uiMenuRect.x);
+    float ry = srcPx.y - float(uiMenuRect.y);
+    float mw = float(uiMenuRect.z);
+    float mh = float(uiMenuRect.w);
+
+    if (rx >= 0.0 && rx < mw && ry >= 0.0 && ry < mh) {
+      vec3 unpremul = c.rgb / c.a;
+      bool onOuterBorder = (rx < 1.5 || rx >= mw - 1.5 || ry < 1.5 || ry >= mh - 1.5);
+      bool onHeaderDivider = (ry >= 17.5 && ry <= 19.5 && rx >= 2.0 && rx < mw - 2.0);
+      // Classic OSRS menu background is #5D5447 (0.365, 0.329, 0.278) and header fill is near-black
+      float dBrown = length(unpremul - vec3(0.365, 0.329, 0.278));
+      float dDarkHeader = length(unpremul);
+
+      if (onOuterBorder || onHeaderDivider) {
+        vec3 trim = (uiTheme == 1) ? vec3(0.79, 0.64, 0.36) : vec3(0.29, 0.56, 0.72);
+        c.rgb = trim * c.a;
+      } else if (dBrown < 0.075) {
+        float grad = clamp(ry / max(mh, 1.0), 0.0, 1.0);
+        vec3 bgTop = (uiTheme == 1) ? vec3(0.065, 0.082, 0.145) : vec3(0.075, 0.110, 0.165);
+        vec3 bgBot = (uiTheme == 1) ? vec3(0.105, 0.130, 0.215) : vec3(0.115, 0.165, 0.240);
+        c.rgb = mix(bgTop, bgBot, grad) * c.a;
+      } else if (ry < 18.0 && dDarkHeader < 0.06) {
+        vec3 hdr = (uiTheme == 1) ? vec3(0.045, 0.055, 0.100) : vec3(0.055, 0.085, 0.130);
+        c.rgb = hdr * c.a;
+      }
+    }
+  }
 
   if (keepUiCrisp == 0 && c.a > 0.01) {
     vec3 unpremul = c.rgb / c.a;

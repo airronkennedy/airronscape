@@ -61,6 +61,7 @@ import net.runelite.api.WorldView;
 import net.runelite.api.events.CommandExecuted;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.PostClientTick;
+import net.runelite.api.events.WidgetLoaded;
 import net.runelite.api.hooks.DrawCallbacks;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.callback.RenderCallbackManager;
@@ -173,6 +174,7 @@ public class AirronscapeRealismPlugin extends Plugin implements DrawCallbacks
 	private int rboDepthBuffer;
 
 	private final RealismTexturePack realismTexturePack = new RealismTexturePack();
+	private final RealismUiThemeManager uiThemeManager = new RealismUiThemeManager();
 
 	private int fboPost = -1;
 	private int texSceneColor;
@@ -294,6 +296,8 @@ public class AirronscapeRealismPlugin extends Plugin implements DrawCallbacks
 	private int uniUiColorblindIntensity;
 	private int uniUiKeepCrisp;
 	private int uniUiRealismPreset;
+	private int uniUiTheme;
+	private int uniUiMenuRect;
 
 	private int uniRealismPreset;
 	private int uniRealismTime;
@@ -409,6 +413,7 @@ public class AirronscapeRealismPlugin extends Plugin implements DrawCallbacks
 				initVao();
 				initProgram();
 				realismTexturePack.init(config.anisotropicFilteringLevel());
+				uiThemeManager.applyTheme(client, config.uiTheme());
 				initInterfaceTexture();
 				if (glCapabilities.OpenGL45)
 				{
@@ -507,6 +512,7 @@ public class AirronscapeRealismPlugin extends Plugin implements DrawCallbacks
 				root.free();
 
 				shutdownInterfaceTexture();
+				uiThemeManager.clearTheme(client);
 				realismTexturePack.shutdown();
 				shutdownProgram();
 				shutdownVao();
@@ -544,6 +550,10 @@ public class AirronscapeRealismPlugin extends Plugin implements DrawCallbacks
 	{
 		if (configChanged.getGroup().equals(AirronscapeRealismConfig.GROUP))
 		{
+			if ("uiTheme".equals(configChanged.getKey()))
+			{
+				clientThread.invokeLater(() -> uiThemeManager.applyTheme(client, config.uiTheme()));
+			}
 			if (configChanged.getKey().equals("unlockFps")
 				|| configChanged.getKey().equals("vsyncMode")
 				|| configChanged.getKey().equals("fpsTarget"))
@@ -700,6 +710,8 @@ public class AirronscapeRealismPlugin extends Plugin implements DrawCallbacks
 		uniUiColorblindIntensity = glGetUniformLocation(glUiProgram, "colorblindIntensity");
 		uniUiKeepCrisp = glGetUniformLocation(glUiProgram, "keepUiCrisp");
 		uniUiRealismPreset = glGetUniformLocation(glUiProgram, "realismPreset");
+		uniUiTheme = glGetUniformLocation(glUiProgram, "uiTheme");
+		uniUiMenuRect = glGetUniformLocation(glUiProgram, "uiMenuRect");
 
 		uniRealismPreset = glGetUniformLocation(glProgram, "realismPreset");
 		uniRealismTime = glGetUniformLocation(glProgram, "realismTime");
@@ -1797,6 +1809,15 @@ public class AirronscapeRealismPlugin extends Plugin implements DrawCallbacks
 		glUniform1f(uniUiColorblindIntensity, config.colorBlindIntensity());
 		glUniform1i(uniUiKeepCrisp, config.keepUiCrisp() ? 1 : 0);
 		glUniform1i(uniUiRealismPreset, config.preset().getId());
+		glUniform1i(uniUiTheme, config.uiTheme().getId());
+		if (client.isMenuOpen())
+		{
+			glUniform4i(uniUiMenuRect, client.getMenuX(), client.getMenuY(), client.getMenuWidth(), client.getMenuHeight());
+		}
+		else
+		{
+			glUniform4i(uniUiMenuRect, 0, 0, 0, 0);
+		}
 
 		final GraphicsConfiguration graphicsConfiguration = clientUI.getGraphicsConfiguration();
 		final AffineTransform t = graphicsConfiguration.getDefaultTransform();
@@ -1874,8 +1895,18 @@ public class AirronscapeRealismPlugin extends Plugin implements DrawCallbacks
 	}
 
 	@Subscribe
+	public void onWidgetLoaded(WidgetLoaded event)
+	{
+		uiThemeManager.onWidgetLoaded(client, event.getGroupId(), config.uiTheme());
+	}
+
+	@Subscribe
 	public void onGameStateChanged(GameStateChanged gameStateChanged)
 	{
+		if (gameStateChanged.getGameState() == GameState.LOGIN_SCREEN || gameStateChanged.getGameState() == GameState.LOGGED_IN)
+		{
+			uiThemeManager.applyTheme(client, config.uiTheme());
+		}
 		GameState state = gameStateChanged.getGameState();
 		if (state.getState() < GameState.LOADING.getState())
 		{

@@ -23,12 +23,31 @@ public interface AirronscapeRealismConfig extends Config
 	String realismSection = "realismSection";
 
 	@ConfigSection(
+		name = "UI & Menus",
+		description = "Re-skins OSRS panels, inventory, chatbox, minimap frames, orbs, bank/GE/dialog windows, and right-click menus.",
+		position = 1
+	)
+	String uiSection = "uiSection";
+
+	@ConfigSection(
 		name = "GPU & Performance",
 		description = "Draw distance, anti-aliasing, fog, and frame rate settings.",
-		position = 1,
+		position = 2,
 		closedByDefault = true
 	)
 	String gpuSection = "gpuSection";
+
+	@ConfigItem(
+		keyName = "uiTheme",
+		name = "UI Theme",
+		description = "Choose the interface and menu visual theme: Cosmic Obsidian & Gold (default), Modern Dark Glass, or Classic OSRS.",
+		section = uiSection,
+		position = 0
+	)
+	default RealismUiTheme uiTheme()
+	{
+		return RealismUiTheme.COSMIC_OBSIDIAN;
+	}
 
 	@ConfigItem(
 		keyName = "preset",
