@@ -1,0 +1,6 @@
+{
+  "id": "airronscape-skill-coach",
+  "name": "Airronscape AFK Skill Coach",
+  "description": "Tracks your active skill XP/hr, time to target level, and shows impossible-to-miss idle, inventory-full, and goal-reached alerts for chill AFK leveling.",
+  "version": "1.0.0"
+}
