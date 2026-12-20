@@ -1,0 +1,6 @@
+{
+  "id": "airronscape-realism",
+  "name": "Airronscape Realism",
+  "description": "Ultra-realistic PBR lighting, procedural surface materials, SSAO contact shadows, atmospheric sky, bloom, and ACES filmic grading for Airronscape.",
+  "version": "1.0.0"
+}
